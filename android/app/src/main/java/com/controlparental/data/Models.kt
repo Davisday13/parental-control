@@ -1,0 +1,27 @@
+package com.controlparental.data
+
+data class UsageItem(
+    val `package`: String,
+    val seconds: Long,
+    val label: String?
+)
+
+data class PairInfo(
+    val deviceId: String,
+    val name: String
+)
+
+data class Bedtime(
+    val start: String,   // "HH:mm"
+    val end: String,     // "HH:mm"
+    val days: List<Int>, // 0=domingo ... 6=sabado
+    val enabled: Boolean = true
+)
+
+data class SyncConfig(
+    val deviceId: String?,
+    val name: String?,
+    val paused: Boolean,
+    val limits: Map<String, Int>,
+    val bedtimes: List<Bedtime>
+)

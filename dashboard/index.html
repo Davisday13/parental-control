@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Control Parental</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Control Parental</div>
+    <div class="session" id="sessionInfo"></div>
+  </header>
+
+  <main>
+    <!-- Aviso de configuracion -->
+    <section id="configWarning" class="card warning hidden">
+      <h2>Falta configurar Supabase</h2>
+      <p>Edita <code>dashboard/config.js</code> con la URL y la anon key de tu proyecto Supabase,
+         y haz lo mismo en <code>android/app/src/main/res/values/config.xml</code>.</p>
+    </section>
+
+    <!-- Login -->
+    <section id="authView" class="card auth hidden">
+      <h2 id="authTitle">Entrar</h2>
+      <form id="authForm">
+        <label>Correo
+          <input type="email" id="email" autocomplete="email" required />
+        </label>
+        <label>Contraseña
+          <input type="password" id="password" autocomplete="current-password" required minlength="6" />
+        </label>
+        <button type="submit" id="authSubmit">Entrar</button>
+      </form>
+      <p class="muted">
+        <span id="authSwitchText">¿No tienes cuenta?</span>
+        <a href="#" id="authSwitch">Crear cuenta</a>
+      </p>
+      <p class="error" id="authError"></p>
+    </section>
+
+    <!-- Aplicacion -->
+    <section id="appView" class="layout hidden">
+      <aside class="sidebar card">
+        <h2>Teléfonos</h2>
+        <ul id="deviceList" class="device-list"></ul>
+
+        <form id="newDeviceForm" class="stack">
+          <input type="text" id="newDeviceName" placeholder="Nombre (ej. Teléfono de Ana)" />
+          <button type="submit">Generar código</button>
+        </form>
+
+        <div id="pairingBox" class="pairing hidden">
+          <p class="muted">Escribe este código en la app del teléfono:</p>
+          <div class="pairing-code" id="pairingCode"></div>
+          <button type="button" id="copyCode" class="ghost">Copiar</button>
+          <p class="muted small">Vence en 1 hora.</p>
+        </div>
+      </aside>
+
+      <section class="content">
+        <div id="emptyState" class="card">
+          <h2>Sin teléfonos todavía</h2>
+          <p>Crea un teléfono, genera un código y escríbelo en la app instalada en el
+             dispositivo de tu hijo.</p>
+        </div>
+
+        <div id="deviceView" class="hidden">
+          <div class="card">
+            <div class="row space-between">
+              <div>
+                <h2 id="deviceTitle">—</h2>
+                <p class="muted" id="deviceMeta"></p>
+              </div>
+              <div class="row">
+                <button id="refreshBtn" class="ghost">Actualizar</button>
+                <button id="pauseBtn" class="ghost">Pausar</button>
+                <button id="deleteDeviceBtn" class="danger ghost">Eliminar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row space-between">
+              <h2>Uso de hoy</h2>
+              <span class="muted" id="usageTotal"></span>
+            </div>
+            <div id="usageList" class="usage-list"></div>
+          </div>
+
+          <div class="card">
+            <h2>Límites diarios</h2>
+            <form id="limitForm" class="row wrap">
+              <select id="limitApp"></select>
+              <input type="number" id="limitMinutes" min="1" max="1440" placeholder="Minutos" required />
+              <button type="submit">Guardar límite</button>
+            </form>
+            <ul id="limitList" class="list"></ul>
+          </div>
+
+          <div class="card">
+            <h2>Horario de descanso</h2>
+            <form id="bedtimeForm" class="stack">
+              <div class="row wrap">
+                <label class="inline">Desde <input type="time" id="bedStart" value="21:00" required /></label>
+                <label class="inline">Hasta <input type="time" id="bedEnd" value="07:00" required /></label>
+                <input type="text" id="bedLabel" placeholder="Etiqueta (opcional)" />
+              </div>
+              <div class="days" id="bedDays"></div>
+              <button type="submit">Añadir horario</button>
+            </form>
+            <ul id="bedtimeList" class="list"></ul>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+</body>
+</html>

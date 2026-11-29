@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rellena estos dos valores con los de tu proyecto Supabase:
+         Project Settings > API > Project URL / anon public key -->
+    <string name="supabase_url" translatable="false">https://TU-PROYECTO.supabase.co</string>
+    <string name="supabase_anon_key" translatable="false">TU_ANON_KEY</string>
+</resources>

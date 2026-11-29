@@ -1,0 +1,112 @@
+package com.controlparental.service
+
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Process
+import java.util.Calendar
+
+object UsageTracker {
+
+    private val ignored = setOf(
+        "com.android.systemui",
+        "com.android.settings",
+        "com.android.launcher",
+        "com.android.launcher3",
+        "com.google.android.apps.nexuslauncher",
+        "com.miui.home",
+        "com.sec.android.app.launcher",
+        "com.samsung.android.app.twlauncher",
+        "com.huawei.android.launcher",
+        "com.hihonor.android.launcher",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller",
+        "android"
+    )
+
+    fun startOfDay(): Long {
+        val c = Calendar.getInstance()
+        c.set(Calendar.HOUR_OF_DAY, 0)
+        c.set(Calendar.MINUTE, 0)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis
+    }
+
+    fun usageToday(context: Context): Map<String, Long> {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return emptyMap()
+        val stats = try {
+            usm.queryAndAggregateUsageStats(startOfDay(), System.currentTimeMillis())
+        } catch (_: Exception) {
+            return emptyMap()
+        }
+        val result = LinkedHashMap<String, Long>()
+        for ((pkg, stat) in stats) {
+            if (pkg in ignored || pkg == context.packageName) continue
+            val seconds = stat.totalTimeInForeground / 1000L
+            if (seconds > 0) result[pkg] = seconds
+        }
+        return result
+    }
+
+    fun usageFor(context: Context, pkg: String): Long {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return 0L
+        return try {
+            val stats = usm.queryAndAggregateUsageStats(startOfDay(), System.currentTimeMillis())
+            (stats[pkg]?.totalTimeInForeground ?: 0L) / 1000L
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    /** Apps con icono en el lanzador, para que el padre pueda elegir aunque no se hayan usado hoy. */
+    fun installedApps(context: Context): Map<String, String> {
+        val pm = context.packageManager
+        val result = LinkedHashMap<String, String>()
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities = try {
+            pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        for (info in activities) {
+            val pkg = info.activityInfo?.packageName ?: continue
+            if (pkg in ignored || pkg == context.packageName) continue
+            result[pkg] = try {
+                info.loadLabel(pm).toString()
+            } catch (_: Exception) {
+                pkg
+            }
+        }
+        return result
+    }
+
+    fun labelFor(context: Context, pkg: String): String {
+        return try {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) {
+            pkg
+        }
+    }
+
+    fun hasUsageAccess(context: Context): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+            )
+        }
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+}
