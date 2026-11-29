@@ -70,7 +70,7 @@ pruebas. Si lo dejas activo, el padre tendrá que confirmar el correo antes de e
 
 En **dos** archivos, con la misma URL y anon key:
 
-1. `dashboard/config.js`
+1. `docs/config.js`
    ```js
    window.PARENTAL_CONFIG = {
      SUPABASE_URL: "https://abcd1234.supabase.co",
@@ -88,14 +88,28 @@ En **dos** archivos, con la misma URL y anon key:
 
 ## Paso 3 — Publicar el panel (gratis)
 
-El panel son 4 archivos estáticos (`index.html`, `app.js`, `style.css`, `config.js`).
-Cualquiera de estas opciones sirve y es gratis:
+El panel son 4 archivos estáticos (`index.html`, `app.js`, `style.css`, `config.js`),
+en la carpeta `docs/`.
+
+**GitHub Pages (ya configurado):**
+
+```
+https://davisday13.github.io/parental-control/
+```
+
+Pages sirve la carpeta `docs/` de la rama `main`. Cada `git push` que cambie `docs/`
+la republica automáticamente.
+
+> Si GitHub muestra un error de facturación en tu cuenta, el panel puede seguir
+> publicándose igual desde `docs/` (Pages clásico no usa Actions), pero conviene
+> revisar **GitHub > Settings > Billing**.
+
+Otras opciones gratis, si prefieres:
 
 | Opción | Cómo |
 |--------|------|
-| **Netlify Drop** | <https://app.netlify.com/drop> y arrastra la carpeta `dashboard/` |
-| **Vercel** | `npx vercel` dentro de `dashboard/` |
-| **GitHub Pages** | Sube `dashboard/` a un repo y activa Pages |
+| **Netlify Drop** | <https://app.netlify.com/drop> y arrastra la carpeta `docs/` |
+| **Vercel** | `npx vercel` dentro de `docs/` |
 | **Cloudflare Pages** | Conecta el repo o sube la carpeta |
 
 No hace falta configurar CORS: Supabase acepta peticiones desde cualquier origen
@@ -183,7 +197,7 @@ parental/
 ├── README.md
 ├── supabase/
 │   └── schema.sql              # tablas, RLS y funciones RPC
-├── dashboard/
+├── docs/                       # panel web (GitHub Pages)
 │   ├── index.html
 │   ├── app.js
 │   ├── style.css
