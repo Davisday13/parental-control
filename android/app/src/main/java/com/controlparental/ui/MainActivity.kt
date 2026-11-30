@@ -98,7 +98,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         saveSetupButton.setOnClickListener {
-            requireParent { saveSetup() }
+            requireParent(allowGrace = false) { saveSetup() }
         }
 
         pairButton.setOnClickListener { pairDevice() }
@@ -152,13 +152,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         changePinButton.setOnClickListener {
-            requireParent {
+            requireParent(allowGrace = false) {
                 promptCreatePin("Cambiar PIN de padre") { }
             }
         }
 
         unpairButton.setOnClickListener {
-            requireParent {
+            requireParent(allowGrace = false) {
                 AlertDialog.Builder(this)
                     .setTitle("Desvincular")
                     .setMessage("El teléfono dejará de enviar uso y de recibir límites. ¿Continuar?")
@@ -390,8 +390,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Pide el PIN del padre (o lo crea la primera vez) antes de una accion sensible. */
-    private fun requireParent(action: () -> Unit) {
-        if (Prefs.inGrace) {
+    private fun requireParent(allowGrace: Boolean = true, action: () -> Unit) {
+        if (allowGrace && Prefs.inGrace) {
             action()
             return
         }
@@ -446,7 +446,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 Prefs.setPin(pin)
-                Prefs.grantGrace(10)
+                Prefs.grantGrace(5)
                 toast("PIN guardado")
                 dialog.dismiss()
                 onDone()
