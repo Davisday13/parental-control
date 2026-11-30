@@ -21,6 +21,10 @@ class ParentalDeviceAdminReceiver : DeviceAdminReceiver() {
         Toast.makeText(context, "Protección activada: la app ya no se puede desinstalar sin tu PIN", Toast.LENGTH_LONG).show()
     }
 
+    override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
+        return "Si desactivas la protección, se podrá desinstalar Control Parental y se dejará de supervisar este teléfono. Pide el PIN a tu padre o madre."
+    }
+
     override fun onDisabled(context: Context, intent: Intent) {
         Toast.makeText(context, "Protección desactivada", Toast.LENGTH_LONG).show()
     }

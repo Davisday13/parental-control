@@ -55,20 +55,43 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Impide que el nino llegue a las pantallas donde se desactiva el control:
-     * Accesibilidad, Acceso al uso de apps y Administradores del dispositivo.
-     *
-     * El padre puede pasar durante unos minutos despues de escribir su PIN
-     * en la app (Prefs.inGrace).
+     * Impide que el nino llegue a las pantallas donde se desactiva el control
+     * o desinstala la app. El padre puede pasar durante unos minutos despues
+     * de escribir su PIN en la app (Prefs.inGrace).
      */
     private fun guardSettings(pkg: String, className: String) {
         if (!Prefs.isPaired || Prefs.inGrace) return
-        if (pkg != "com.android.settings" && pkg != "com.android.settings.intelligence") return
 
         val name = className.lowercase(Locale.ROOT)
-        val guarded = name.contains("accessibility") ||
-            name.contains("usageaccess") ||
-            name.contains("deviceadmin")
+        val pkgLower = pkg.lowercase(Locale.ROOT)
+
+        val guarded = when {
+            // Pantallas sensibles dentro de Ajustes (AOSP + fabricantes)
+            isSettings(pkgLower) -> name.contains("accessibility") ||
+                name.contains("usageaccess") ||
+                name.contains("deviceadmin") ||
+                name.contains("device_admin") ||
+                name.contains("appinfo") ||
+                name.contains("applicationdetail") ||
+                name.contains("installedapp") ||
+                name.contains("manageapplications") ||
+                name.contains("specialappaccess") ||
+                name.contains("uninstall") ||
+                name.contains("force.stop") ||
+                name.contains("forcestop")
+
+            // Bloquear desinstalacion; permitir instalacion (p.ej. auto-actualizacion).
+            pkgLower.contains("packageinstaller") ||
+                pkgLower.contains("package.installer") -> {
+                name.contains("uninstall") || name.contains("delete") || name.contains("remove")
+            }
+
+            // Tiendas/gestores que permiten desinstalar o instalar APKs
+            pkgLower == "com.google.android.packageinstaller.uninstaller" -> true
+
+            else -> false
+        }
+
         if (!guarded) return
 
         val now = System.currentTimeMillis()
@@ -77,6 +100,14 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
         performGlobalAction(GLOBAL_ACTION_HOME)
         toast("Ajustes protegidos. Pídele el PIN a tu padre o madre.")
+    }
+
+    private fun isSettings(pkgLower: String): Boolean {
+        return pkgLower == "com.android.settings" ||
+            pkgLower == "com.android.settings.intelligence" ||
+            pkgLower == "com.miui.securitycenter" ||
+            pkgLower == "com.samsung.android.lool" ||
+            pkgLower.endsWith(".settings")
     }
 
     private fun evaluate(pkg: String) {
