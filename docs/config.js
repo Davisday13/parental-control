@@ -3,6 +3,6 @@
 // (sb_publishable_... o la anon public key).
 // NUNCA pongas aqui la secret key (sb_secret_...).
 window.PARENTAL_CONFIG = {
-  SUPABASE_URL: "https://TU-PROYECTO.supabase.co",
-  SUPABASE_ANON_KEY: "TU_ANON_KEY"
+  SUPABASE_URL: "https://ijqexuilgougtnkrdmdx.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7"
 };

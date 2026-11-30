@@ -4,6 +4,6 @@
          Project Settings > API Keys > Project URL / Publishable key
          (sb_publishable_... o la anon public key).
          NUNCA uses la secret key (sb_secret_...) en la app. -->
-    <string name="supabase_url" translatable="false">https://TU-PROYECTO.supabase.co</string>
-    <string name="supabase_anon_key" translatable="false">TU_ANON_KEY</string>
+    <string name="supabase_url" translatable="false">https://ijqexuilgougtnkrdmdx.supabase.co</string>
+    <string name="supabase_anon_key" translatable="false">sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7</string>
 </resources>
