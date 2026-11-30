@@ -265,6 +265,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   vertical-align: middle;
 }
 .badge.blocked { background: #fbe9e7; color: var(--danger); }
+.badge.new { background: #e3f2fd; color: #0d47a1; }
 
 @media (max-width: 640px) {
   .app-row {

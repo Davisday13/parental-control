@@ -17,7 +17,16 @@ object Prefs {
         sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         if (supabaseUrl.isBlank()) supabaseUrl = context.getString(R.string.supabase_url)
         if (anonKey.isBlank()) anonKey = context.getString(R.string.supabase_anon_key)
+        if (updateUrl.isBlank()) updateUrl = context.getString(R.string.update_manifest_url)
     }
+
+    var updateUrl: String
+        get() = sp.getString("update_url", "") ?: ""
+        set(value) = sp.edit().putString("update_url", value.trim()).apply()
+
+    var lastUpdateCheck: Long
+        get() = sp.getLong("last_update_check", 0L)
+        set(value) = sp.edit().putLong("last_update_check", value).apply()
 
     var supabaseUrl: String
         get() = sp.getString("supabase_url", "") ?: ""

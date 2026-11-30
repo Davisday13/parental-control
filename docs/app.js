@@ -14,7 +14,7 @@
   let session = null;
   let devices = [];
   let current = null;
-  let data = { usage: [], limits: [], bedtimes: [], apps: [] };
+  let data = { usage: [], limits: [], bedtimes: [], apps: [], events: [] };
   let authMode = "signin";
   let loadedOnce = false;
 
@@ -252,11 +252,13 @@
   async function loadDeviceData(id) {
     const today = localDay();
 
-    const [usage, limits, bedtimes, apps] = await Promise.all([
+    const [usage, limits, bedtimes, apps, events] = await Promise.all([
       db.from("usage_daily").select("*").eq("device_id", id).eq("day", today),
       db.from("app_limits").select("*").eq("device_id", id),
       db.from("bedtimes").select("*").eq("device_id", id).order("created_at"),
-      db.from("device_apps").select("*").eq("device_id", id)
+      db.from("device_apps").select("*").eq("device_id", id),
+      db.from("app_events").select("*").eq("device_id", id)
+        .order("created_at", { ascending: false }).limit(40)
     ]);
 
     const firstError = usage.error || limits.error || bedtimes.error || apps.error;
@@ -270,10 +272,13 @@
       limits: limits.data || [],
       bedtimes: bedtimes.data || [],
       apps: (apps.data || []).sort((a, b) =>
-        String(a.label || a.package).localeCompare(String(b.label || b.package)))
+        String(a.label || a.package).localeCompare(String(b.label || b.package))),
+      // Si aun no se ejecuto supabase/updates.sql, la tabla no existe: no romper el panel.
+      events: events.error ? [] : (events.data || [])
     };
 
     renderUsage();
+    renderEvents();
     renderApps();
     renderBedtimes();
   }
@@ -304,6 +309,30 @@
           <span class="time">${formatDuration(u.seconds)}${limit ? ` / ${limit} min` : ""}</span>
           <span class="bar"><span style="width:${pct}%"></span></span>
         </div>`;
+    }).join("");
+  }
+
+  function renderEvents() {
+    const list = $("eventList");
+    const events = data.events || [];
+    $("eventsMeta").textContent = events.length ? `Últimos ${events.length}` : "";
+
+    if (events.length === 0) {
+      list.innerHTML = `<li class="muted">Sin instalaciones ni actualizaciones recientes.</li>`;
+      return;
+    }
+
+    list.innerHTML = events.map((e) => {
+      const when = new Date(e.created_at).toLocaleString();
+      const kind = e.kind === "installed"
+        ? `<span class="badge new">Instalada</span>`
+        : `<span class="badge">Actualizada</span>`;
+      const version = e.version ? ` · v${escapeHtml(e.version)}` : "";
+      return `
+        <li>
+          <span>${escapeHtml(e.label || e.package)} ${kind}
+            <br><span class="small muted">${escapeHtml(when)}${version}</span></span>
+        </li>`;
     }).join("");
   }
 
@@ -466,24 +495,6 @@
     }
 
     await loadDeviceData(current.id);
-  }
-
-  async function removeLimit(pkg) {
-    if (!current) return;
-    const { error } = await db.from("app_limits")
-      .delete().eq("device_id", current.id).eq("package", pkg);
-    if (error) return toast(error.message);
-    toast("Límite eliminado");
-    loadDeviceData(current.id);
-  }
-
-  async function removeLimit(pkg) {
-    if (!current) return;
-    const { error } = await db.from("app_limits")
-      .delete().eq("device_id", current.id).eq("package", pkg);
-    if (error) return toast(error.message);
-    toast("Límite eliminado");
-    loadDeviceData(current.id);
   }
 
   async function saveBedtime(event) {

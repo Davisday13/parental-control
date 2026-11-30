@@ -6,4 +6,5 @@
          NUNCA uses la secret key (sb_secret_...) en la app. -->
     <string name="supabase_url" translatable="false">https://ijqexuilgougtnkrdmdx.supabase.co</string>
     <string name="supabase_anon_key" translatable="false">sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7</string>
+    <string name="update_manifest_url" translatable="false">https://davisday13.github.io/parental-control/version.json</string>
 </resources>

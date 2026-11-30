@@ -11,6 +11,8 @@ import java.util.Calendar
 
 object UsageTracker {
 
+    data class InstalledApp(val label: String, val version: String?)
+
     private val ignored = setOf(
         "com.android.systemui",
         "com.android.settings",
@@ -64,10 +66,18 @@ object UsageTracker {
         }
     }
 
-    /** Apps con icono en el lanzador, para que el padre pueda elegir aunque no se hayan usado hoy. */
-    fun installedApps(context: Context): Map<String, String> {
+    /** Apps con icono en el lanzador, con su etiqueta y version instalada. */
+    fun installedApps(context: Context): Map<String, InstalledApp> {
         val pm = context.packageManager
-        val result = LinkedHashMap<String, String>()
+        val result = LinkedHashMap<String, InstalledApp>()
+
+        val versions = try {
+            @Suppress("DEPRECATION")
+            pm.getInstalledPackages(0).associate { it.packageName to it.versionName }
+        } catch (_: Exception) {
+            emptyMap<String, String?>()
+        }
+
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val activities = try {
             pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
@@ -77,11 +87,12 @@ object UsageTracker {
         for (info in activities) {
             val pkg = info.activityInfo?.packageName ?: continue
             if (pkg in ignored || pkg == context.packageName) continue
-            result[pkg] = try {
+            val label = try {
                 info.loadLabel(pm).toString()
             } catch (_: Exception) {
                 pkg
             }
+            result[pkg] = InstalledApp(label, versions[pkg])
         }
         return result
     }

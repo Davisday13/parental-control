@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import com.controlparental.R
 import com.controlparental.data.Prefs
 import com.controlparental.data.SupabaseClient
+import com.controlparental.data.UpdateChecker
 import com.controlparental.receiver.ParentalDeviceAdminReceiver
 import com.controlparental.service.ForegroundService
 import com.controlparental.service.SyncWorker
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var batteryButton: Button
     private lateinit var deviceAdminButton: Button
     private lateinit var changePinButton: Button
+    private lateinit var updateButton: Button
     private lateinit var unpairButton: Button
     private lateinit var deviceNameText: TextView
     private lateinit var syncText: TextView
@@ -71,6 +73,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshUi()
+        checkForUpdates(manual = false)
     }
 
     private fun bindViews() {
@@ -90,6 +93,7 @@ class MainActivity : AppCompatActivity() {
         batteryButton = findViewById(R.id.batteryButton)
         deviceAdminButton = findViewById(R.id.deviceAdminButton)
         changePinButton = findViewById(R.id.changePinButton)
+        updateButton = findViewById(R.id.updateButton)
         unpairButton = findViewById(R.id.unpairButton)
         deviceNameText = findViewById(R.id.deviceNameText)
         syncText = findViewById(R.id.syncText)
@@ -155,6 +159,10 @@ class MainActivity : AppCompatActivity() {
             requireParent(allowGrace = false) {
                 promptCreatePin("Cambiar PIN de padre") { }
             }
+        }
+
+        updateButton.setOnClickListener {
+            checkForUpdates(manual = true)
         }
 
         unpairButton.setOnClickListener {
@@ -459,6 +467,92 @@ class MainActivity : AppCompatActivity() {
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         hint = hintText
         setPadding(48, 24, 48, 24)
+    }
+
+    /* ---------- actualizaciones ---------- */
+
+    private fun checkForUpdates(manual: Boolean) {
+        if (Prefs.updateUrl.isBlank()) return
+
+        val now = System.currentTimeMillis()
+        if (!manual && now - Prefs.lastUpdateCheck < 12 * 60 * 60 * 1000L) return
+        Prefs.lastUpdateCheck = now
+
+        if (manual) {
+            updateButton.isEnabled = false
+            updateButton.text = "Buscando…"
+        }
+
+        thread {
+            val result = UpdateChecker.check(this)
+            runOnUiThread {
+                if (manual) {
+                    updateButton.isEnabled = true
+                    updateButton.text = "Buscar actualización"
+                }
+                when (result) {
+                    is UpdateChecker.Result.Ok -> {
+                        val info = result.value
+                        if (info != null) {
+                            showUpdateDialog(info)
+                        } else if (manual) {
+                            toast("Ya tienes la última versión")
+                        }
+                    }
+                    is UpdateChecker.Result.Err -> {
+                        if (manual) toast("No se pudo comprobar: ${result.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showUpdateDialog(info: UpdateChecker.Info) {
+        val notes = info.notes?.takeIf { it.isNotBlank() }?.let { "\n\n$it" } ?: ""
+        AlertDialog.Builder(this)
+            .setTitle("Actualización ${info.versionName}")
+            .setMessage(
+                "Hay una versión nueva de Control Parental.$notes\n\n" +
+                    "¿Descargarla e instalarla?"
+            )
+            .setNegativeButton("Ahora no", null)
+            .setPositiveButton("Actualizar") { _, _ -> startUpdate(info) }
+            .show()
+    }
+
+    private fun startUpdate(info: UpdateChecker.Info) {
+        if (!UpdateChecker.canInstall(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Permiso necesario")
+                .setMessage(
+                    "Android necesita que permitas instalar apps desde Control Parental. " +
+                        "Te llevo a ese ajuste; vuelve a la app y pulsa Actualizar otra vez."
+                )
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Abrir ajuste") { _, _ ->
+                    UpdateChecker.openInstallPermission(this)
+                }
+                .show()
+            return
+        }
+
+        toast("Descargando actualización…")
+        thread {
+            val result = UpdateChecker.download(this, info)
+            runOnUiThread {
+                when (result) {
+                    is UpdateChecker.Result.Ok -> {
+                        try {
+                            UpdateChecker.install(this, result.value)
+                        } catch (e: Exception) {
+                            toast("No se pudo abrir el instalador: ${e.message}")
+                        }
+                    }
+                    is UpdateChecker.Result.Err ->
+                        toast("Error al descargar: ${result.message}")
+                }
+            }
+        }
     }
 
     private fun requestNotificationPermission() {

@@ -60,6 +60,11 @@ Telefono del hijo (Android)              Supabase (gratis)            Panel del 
    - **Project URL** (ej. `https://abcd1234.supabase.co`)
    - **anon public key**
 
+> Si el proyecto ya existía antes de la v1.2, ejecuta **una vez**
+> [`supabase/updates.sql`](supabase/updates.sql). Activa el historial de apps
+> instaladas/actualizadas y la versión de cada app. El panel sigue funcionando
+> aunque no lo ejecutes; solo no verás la tarjeta *Actividad de apps*.
+
 > El plan gratis de Supabase pausa proyectos inactivos tras ~7 días sin uso.
 > Con la app sincronizando cada 15 minutos no debería pasar.
 
@@ -181,12 +186,42 @@ parental\android\app\build\outputs\apk\debug\app-debug.apk
 
 ---
 
+## Actualizar la app
+
+La app comprueba `docs/version.json` al abrirse (como máximo una vez cada 12 horas)
+y con el botón **Buscar actualización**. Si hay versión nueva, muestra el aviso,
+descarga el APK y abre el instalador de Android. La firma es la misma, así que
+**conserva el emparejamiento y el PIN**.
+
+Para publicar una versión nueva:
+
+1. Sube `versionCode` y `versionName` en `android/app/build.gradle.kts`.
+2. Compila el APK.
+3. Crea el release y sube el APK:
+   ```powershell
+   gh release create v1.3 .\app-debug.apk --title "Control Parental v1.3"
+   ```
+4. Calcula el hash:
+   ```powershell
+   (Get-FileHash .\app-debug.apk -Algorithm SHA256).Hash.ToLower()
+   ```
+5. Edita `docs/version.json` con el `versionCode`, la URL del asset y el `sha256`.
+6. `git push`: Pages republica `version.json` y los teléfonos lo ven en la
+   siguiente comprobación.
+
+> El APK debe estar firmado con la **misma clave** que el que está instalado; si no,
+> Android rechaza la actualización. Aquí se usa la firma debug de este PC.
+
+---
+
 ## Uso diario
 
 - **Uso de hoy**: tiempo por app.
 - **Apps y límites de tiempo**: lista de todas las apps detectadas en el teléfono.
   Escribe los minutos diarios y pulsa **Guardar**; deja el campo vacío para quitar el
   límite. Las apps bloqueadas hoy se marcan en rojo.
+- **Actividad de apps**: avisa cuando se instala una app nueva o se actualiza una
+  existente en el teléfono.
 - **Horario de descanso**: por ejemplo 21:00–07:00 de lunes a viernes.
 - **Pausar**: suspende todo el control temporalmente.
 - **Eliminar**: borra el teléfono y sus datos.
@@ -228,11 +263,15 @@ pulsa **Sincronizar ahora** en la app del teléfono.
 parental/
 ├── README.md
 ├── supabase/
-│   └── schema.sql              # tablas, RLS y funciones RPC
+│   ├── schema.sql              # tablas, RLS y funciones RPC
+│   ├── functions.sql           # solo funciones (reparacion)
+│   ├── grants.sql              # permisos del panel
+│   └── updates.sql             # historial de apps instaladas/actualizadas
 ├── docs/                       # panel web (GitHub Pages)
 │   ├── index.html
 │   ├── app.js
 │   ├── style.css
+│   ├── version.json            # version nueva de la app (auto-actualizacion)
 │   └── config.js               # <-- URL + anon key
 └── android/
     ├── gradlew.bat

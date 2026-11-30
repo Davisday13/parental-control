@@ -3,7 +3,8 @@ package com.controlparental.data
 data class UsageItem(
     val `package`: String,
     val seconds: Long,
-    val label: String?
+    val label: String?,
+    val version: String? = null
 )
 
 data class PairInfo(

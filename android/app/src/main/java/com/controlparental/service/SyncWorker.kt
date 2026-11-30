@@ -27,10 +27,12 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
         val labels = UsageTracker.installedApps(applicationContext)
         val packages = (usage.keys + labels.keys).toSortedSet()
         val items = packages.map { pkg ->
+            val info = labels[pkg]
             UsageItem(
                 `package` = pkg,
                 seconds = usage[pkg] ?: 0L,
-                label = labels[pkg] ?: UsageTracker.labelFor(applicationContext, pkg)
+                label = info?.label ?: UsageTracker.labelFor(applicationContext, pkg),
+                version = info?.version
             )
         }
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())

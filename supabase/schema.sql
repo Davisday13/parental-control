@@ -46,8 +46,21 @@ create table if not exists public.device_apps (
   device_id  uuid not null references public.devices(id) on delete cascade,
   package    text not null,
   label      text,
+  version    text,
+  first_seen timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (device_id, package)
+);
+
+-- Historial de apps instaladas o actualizadas
+create table if not exists public.app_events (
+  id         bigserial primary key,
+  device_id  uuid not null references public.devices(id) on delete cascade,
+  package    text not null,
+  label      text,
+  kind       text not null check (kind in ('installed', 'updated')),
+  version    text,
+  created_at timestamptz not null default now()
 );
 
 -- Horario de descanso (hora de dormir)
@@ -64,6 +77,7 @@ create table if not exists public.bedtimes (
 
 create index if not exists idx_usage_device_day on public.usage_daily (device_id, day);
 create index if not exists idx_limits_device    on public.app_limits (device_id);
+create index if not exists idx_app_events_device on public.app_events (device_id, created_at desc);
 
 -- ------------------------------------------------------------
 -- 2. RLS: el padre solo ve lo suyo. El telefono entra por RPC.
@@ -74,6 +88,7 @@ alter table public.app_limits   enable row level security;
 alter table public.usage_daily  enable row level security;
 alter table public.device_apps  enable row level security;
 alter table public.bedtimes     enable row level security;
+alter table public.app_events   enable row level security;
 
 drop policy if exists devices_owner on public.devices;
 create policy devices_owner on public.devices
@@ -100,6 +115,11 @@ create policy usage_read_owner on public.usage_daily
 
 drop policy if exists apps_read_owner on public.device_apps;
 create policy apps_read_owner on public.device_apps
+  for select
+  using (exists (select 1 from public.devices d where d.id = device_id and d.owner_id = auth.uid()));
+
+drop policy if exists app_events_read_owner on public.app_events;
+create policy app_events_read_owner on public.app_events
   for select
   using (exists (select 1 from public.devices d where d.id = device_id and d.owner_id = auth.uid()));
 
@@ -192,12 +212,15 @@ security definer
 set search_path = public, extensions
 as $$
 declare
-  v_id    uuid;
-  v_item  jsonb;
-  v_pkg   text;
-  v_sec   integer;
-  v_label text;
-  v_cfg   jsonb;
+  v_id      uuid;
+  v_item    jsonb;
+  v_pkg     text;
+  v_sec     integer;
+  v_label   text;
+  v_ver     text;
+  v_old_ver text;
+  v_exists  boolean;
+  v_cfg     jsonb;
 begin
   select d.id into v_id
   from public.devices d
@@ -215,6 +238,7 @@ begin
     v_pkg   := v_item ->> 'package';
     v_sec   := coalesce((v_item ->> 'seconds')::int, 0);
     v_label := v_item ->> 'label';
+    v_ver   := nullif(v_item ->> 'version', '');
 
     if v_pkg is null or v_pkg = '' then
       continue;
@@ -225,17 +249,45 @@ begin
     on conflict (device_id, day, package)
     do update set seconds = excluded.seconds;
 
-    if v_label is not null and v_label <> '' then
-      insert into public.device_apps (device_id, package, label, updated_at)
-      values (v_id, v_pkg, v_label, now())
-      on conflict (device_id, package)
-      do update set label = excluded.label, updated_at = now();
+    select da.version into v_old_ver
+    from public.device_apps da
+    where da.device_id = v_id and da.package = v_pkg;
+    v_exists := found;
+
+    if not v_exists then
+      insert into public.device_apps (device_id, package, label, version, updated_at)
+      values (v_id, v_pkg, coalesce(v_label, v_pkg), v_ver, now());
+
+      insert into public.app_events (device_id, package, label, kind, version)
+      values (v_id, v_pkg, coalesce(v_label, v_pkg), 'installed', v_ver);
+    else
+      update public.device_apps da
+      set label      = coalesce(v_label, da.label),
+          version    = coalesce(v_ver, da.version),
+          updated_at = now()
+      where da.device_id = v_id and da.package = v_pkg;
+
+      -- Solo avisar si antes ya teniamos una version conocida.
+      if v_ver is not null and v_old_ver is not null and v_old_ver <> v_ver then
+        insert into public.app_events (device_id, package, label, kind, version)
+        values (v_id, v_pkg, coalesce(v_label, v_pkg), 'updated', v_ver);
+      end if;
     end if;
   end loop;
 
   -- conservar 90 dias
   delete from public.usage_daily
   where device_id = v_id and day < p_day - 90;
+
+  -- conservar los ultimos 200 eventos por telefono
+  delete from public.app_events
+  where device_id = v_id
+    and id not in (
+      select e.id from public.app_events e
+      where e.device_id = v_id
+      order by e.created_at desc
+      limit 200
+    );
 
   select jsonb_build_object(
     'device_id', v_id,
@@ -273,6 +325,7 @@ grant select, insert, update, delete on public.app_limits  to authenticated;
 grant select, insert, update, delete on public.bedtimes    to authenticated;
 grant select                         on public.usage_daily to authenticated;
 grant select                         on public.device_apps to authenticated;
+grant select                         on public.app_events to authenticated;
 
 grant execute on function public.create_device(text)                     to authenticated;
 grant execute on function public.pair_device(text, text, text, text)     to anon, authenticated;

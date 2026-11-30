@@ -47,7 +47,8 @@ object SupabaseClient {
                 mapOf(
                     "package" to it.`package`,
                     "seconds" to it.seconds,
-                    "label" to it.label
+                    "label" to it.label,
+                    "version" to it.version
                 )
             }
         )
