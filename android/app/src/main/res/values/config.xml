@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Rellena estos dos valores con los de tu proyecto Supabase:
-         Project Settings > API > Project URL / anon public key -->
+         Project Settings > API Keys > Project URL / Publishable key
+         (sb_publishable_... o la anon public key).
+         NUNCA uses la secret key (sb_secret_...) en la app. -->
     <string name="supabase_url" translatable="false">https://TU-PROYECTO.supabase.co</string>
     <string name="supabase_anon_key" translatable="false">TU_ANON_KEY</string>
 </resources>

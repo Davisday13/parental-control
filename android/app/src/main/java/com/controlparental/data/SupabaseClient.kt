@@ -66,7 +66,6 @@ object SupabaseClient {
         val request = Request.Builder()
             .url(url)
             .addHeader("apikey", Prefs.anonKey)
-            .addHeader("Authorization", "Bearer ${Prefs.anonKey}")
             .addHeader("Content-Type", "application/json")
             .post(body)
             .build()
