@@ -187,6 +187,20 @@
                 android:text="Quitar optimización de batería" />
 
             <Button
+                android:id="@+id/deviceAdminButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Activar protección (anti-desinstalación)" />
+
+            <Button
+                android:id="@+id/changePinButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Cambiar PIN de padre" />
+
+            <Button
                 android:id="@+id/unpairButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

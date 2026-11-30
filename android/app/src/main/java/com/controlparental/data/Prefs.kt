@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.controlparental.R
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.security.MessageDigest
 
 object Prefs {
     private const val FILE = "control_parental"
@@ -49,6 +50,42 @@ object Prefs {
     var paused: Boolean
         get() = sp.getBoolean("paused", false)
         set(value) = sp.edit().putBoolean("paused", value).apply()
+
+    /** Hash SHA-256 del PIN del padre. Vacio = todavia no hay PIN. */
+    var pinHash: String
+        get() = sp.getString("pin_hash", "") ?: ""
+        set(value) = sp.edit().putString("pin_hash", value).apply()
+
+    val hasPin: Boolean
+        get() = pinHash.isNotBlank()
+
+    /** Minuto hasta el que el padre puede tocar Ajustes sin que el bloqueo lo frene. */
+    var graceUntil: Long
+        get() = sp.getLong("grace_until", 0L)
+        set(value) = sp.edit().putLong("grace_until", value).apply()
+
+    val inGrace: Boolean
+        get() = System.currentTimeMillis() < graceUntil
+
+    /** True cuando el servicio de accesibilidad se activo al menos una vez. */
+    var accessibilitySeen: Boolean
+        get() = sp.getBoolean("accessibility_seen", false)
+        set(value) = sp.edit().putBoolean("accessibility_seen", value).apply()
+
+    fun setPin(pin: String) {
+        pinHash = sha256(pin.trim())
+    }
+
+    fun checkPin(pin: String): Boolean = hasPin && pinHash == sha256(pin.trim())
+
+    fun grantGrace(minutes: Int) {
+        graceUntil = System.currentTimeMillis() + minutes * 60_000L
+    }
+
+    private fun sha256(value: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+        return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
 
     val isConfigured: Boolean
         get() = supabaseUrl.startsWith("http") &&

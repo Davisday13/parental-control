@@ -11,10 +11,14 @@ Esta versión es una app **nueva y separada**. No toca ni reutiliza el código d
 ## Qué hace
 
 - Mide cuánto tiempo se usa cada app al día (`UsageStatsManager`).
+- El teléfono reporta **todas las apps instaladas**; el panel las lista con su uso
+  de hoy y un campo de minutos por app, igual que en la versión anterior.
 - Bloquea una app cuando se agota su límite diario o durante el horario de descanso
   (servicio de accesibilidad que solo lee el **paquete** de la app en primer plano).
 - El padre entra al panel web, ve el uso del día y configura límites y horarios.
 - El teléfono muestra una **notificación permanente** de que el control está activo.
+- **Protección con PIN + administrador del dispositivo**: sin el PIN del padre no se
+  puede desvincular, desinstalar ni llegar a las pantallas de Accesibilidad.
 
 ## Qué NO hace (a propósito)
 
@@ -152,6 +156,16 @@ parental\android\app\build\outputs\apk\debug\app-debug.apk
 4. **Activar bloqueo (accesibilidad)**: Ajustes > Accesibilidad > Control Parental > Activar.
 5. **Quitar optimización de batería** (para que no lo mate en segundo plano).
 6. Acepta las notificaciones.
+7. **Crea el PIN de padre** cuando la app lo pida (4–6 dígitos). Sin él, cualquiera
+   puede desvincular el teléfono.
+8. **Activar protección (anti-desinstalación)**: acepta el aviso de Android.
+   Con esto la app aparece en *Ajustes > Seguridad > Administradores del dispositivo*
+   y Android bloquea **Desinstalar** y **Forzar detención** hasta que se desactive ese
+   administrador (para lo cual hace falta el PIN).
+
+> **Android 13 o superior:** si al activar la accesibilidad sale *"Ajustes restringidos"*,
+> ve a **Ajustes > Apps > Control Parental > menú ⋮ > Permitir ajustes restringidos**
+> y vuelve a intentarlo. Es una protección de Android para APKs instalados a mano.
 
 > En Xiaomi/Huawei/Samsung conviene además permitir "inicio automático" y
 > bloquear la app en la lista de ahorro de energía.
@@ -170,10 +184,16 @@ parental\android\app\build\outputs\apk\debug\app-debug.apk
 ## Uso diario
 
 - **Uso de hoy**: tiempo por app.
-- **Límites diarios**: elige app + minutos. Al llegar, la app se cierra sola.
+- **Apps y límites de tiempo**: lista de todas las apps detectadas en el teléfono.
+  Escribe los minutos diarios y pulsa **Guardar**; deja el campo vacío para quitar el
+  límite. Las apps bloqueadas hoy se marcan en rojo.
 - **Horario de descanso**: por ejemplo 21:00–07:00 de lunes a viernes.
 - **Pausar**: suspende todo el control temporalmente.
 - **Eliminar**: borra el teléfono y sus datos.
+
+Los cambios llegan al teléfono en la siguiente sincronización (máximo ~15 minutos;
+el servicio en primer plano adelanta una cada ~6 minutos). Para aplicarlo al instante,
+pulsa **Sincronizar ahora** en la app del teléfono.
 
 ---
 
@@ -181,10 +201,22 @@ parental\android\app\build\outputs\apk\debug\app-debug.apk
 
 - El teléfono **sabe** que está controlado: notificación visible y servicio listado
   en Accesibilidad. Eso es intencional y es lo que diferencia esto de un spyware.
-- El hijo puede desactivar la accesibilidad desde Ajustes. Si necesitas impedir la
-  desinstalación, se puede añadir *Device Admin* más adelante (también visible),
-  pero no está incluido en esta versión.
+- **Qué impide la protección actual**:
+  - Desinstalar la app (Android desactiva el botón mientras el administrador esté activo).
+  - Forzar la detención y borrar los datos desde Ajustes (Android también lo bloquea
+    para apps administradoras en la mayoría de fabricantes).
+  - Llegar a *Accesibilidad*, *Acceso al uso de apps* o *Administradores del dispositivo*:
+    la app detecta esas pantallas y vuelve al inicio con un aviso.
+  - Desvincular o cambiar ajustes desde la app: pide el PIN del padre.
+- **Límites honestos** (sin *device owner*, que exige formatear el teléfono y un PC):
+  - El padre puede saltarse el bloqueo durante 10 minutos después de escribir su PIN.
+  - Un niño con conocimientos podría reiniciar en **modo seguro** (donde los servicios de
+    accesibilidad y administradores están desactivados) y desinstalar. Es un caso extremo;
+    si te preocupa, revisa el teléfono de vez en cuando.
+  - Si el teléfono se queda sin la accesibilidad activa, la app avisa con una notificación
+    de alta prioridad, pero no puede reactivarla sola (Android no lo permite).
 - El token del teléfono se guarda hasheado (SHA-256) en la base de datos.
+- El PIN se guarda hasheado (SHA-256) en el almacenamiento privado de la app.
 - Los códigos de emparejamiento vencen en 1 hora y se borran al usarse.
 - No compartas la `service_role` key. El panel solo usa la `anon` key.
 

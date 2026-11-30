@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import com.controlparental.data.Prefs
 import java.util.Calendar
+import java.util.Locale
 
 /**
  * Servicio de accesibilidad que SOLO mira el paquete de la app en primer plano
@@ -21,6 +22,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var foregroundPackage = ""
     private var lastBlockedPackage = ""
     private var lastBlockedAt = 0L
+    private var lastGuardAt = 0L
     private val usageCache = mutableMapOf<String, Pair<Long, Long>>()
 
     /** Revisa cada 15 s aunque el nino no cambie de ventana. */
@@ -33,6 +35,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        Prefs.accessibilitySeen = true
         SyncWorker.enqueuePeriodic(this)
         SyncWorker.enqueueNow(this)
         toast("Bloqueo parental activo")
@@ -45,8 +48,35 @@ class AppBlockAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isBlank()) return
 
+        guardSettings(pkg, event.className?.toString().orEmpty())
+
         foregroundPackage = pkg
         evaluate(pkg)
+    }
+
+    /**
+     * Impide que el nino llegue a las pantallas donde se desactiva el control:
+     * Accesibilidad, Acceso al uso de apps y Administradores del dispositivo.
+     *
+     * El padre puede pasar durante unos minutos despues de escribir su PIN
+     * en la app (Prefs.inGrace).
+     */
+    private fun guardSettings(pkg: String, className: String) {
+        if (!Prefs.isPaired || Prefs.inGrace) return
+        if (pkg != "com.android.settings" && pkg != "com.android.settings.intelligence") return
+
+        val name = className.lowercase(Locale.ROOT)
+        val guarded = name.contains("accessibility") ||
+            name.contains("usageaccess") ||
+            name.contains("deviceadmin")
+        if (!guarded) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastGuardAt < 3000) return
+        lastGuardAt = now
+
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        toast("Ajustes protegidos. Pídele el PIN a tu padre o madre.")
     }
 
     private fun evaluate(pkg: String) {

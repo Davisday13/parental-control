@@ -105,8 +105,28 @@
     });
     $("pauseBtn").addEventListener("click", togglePause);
     $("deleteDeviceBtn").addEventListener("click", deleteDevice);
-    $("limitForm").addEventListener("submit", saveLimit);
     $("bedtimeForm").addEventListener("submit", saveBedtime);
+
+    $("appSearch").addEventListener("input", renderApps);
+
+    $("appList").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-save]");
+      if (!btn) return;
+      const row = btn.closest(".app-row");
+      const input = row.querySelector("input[data-limit]");
+      const minutes = parseInt(input.value, 10);
+      saveLimitFor(row.dataset.pkg, isNaN(minutes) ? 0 : minutes);
+    });
+
+    $("appList").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const input = e.target.closest("input[data-limit]");
+      if (!input) return;
+      e.preventDefault();
+      const row = input.closest(".app-row");
+      const minutes = parseInt(input.value, 10);
+      saveLimitFor(row.dataset.pkg, isNaN(minutes) ? 0 : minutes);
+    });
   }
 
   function buildDayCheckboxes() {
@@ -254,9 +274,8 @@
     };
 
     renderUsage();
-    renderLimits();
+    renderApps();
     renderBedtimes();
-    renderAppSelect();
   }
 
   /* ---------- render ---------- */
@@ -288,23 +307,83 @@
     }).join("");
   }
 
-  function renderLimits() {
-    const list = $("limitList");
-    if (data.limits.length === 0) {
-      list.innerHTML = `<li class="muted">Sin límites configurados.</li>`;
+  function hashColor(value) {
+    let h = 0;
+    for (let i = 0; i < value.length; i++) h = (h * 31 + value.charCodeAt(i)) >>> 0;
+    const palette = ["#1e6f5c", "#2f6f9e", "#8a5a2b", "#7a3f8f", "#a33b3b", "#3f7a4a", "#4a5a8f", "#8f6a1e"];
+    return palette[h % palette.length];
+  }
+
+  function renderApps() {
+    const container = $("appList");
+    if (!container) return;
+
+    const usageMap = Object.fromEntries(data.usage.map((u) => [u.package, u.seconds]));
+    const limitMap = Object.fromEntries(data.limits.map((l) => [l.package, l.daily_minutes]));
+
+    const apps = data.apps.map((a) => ({
+      package: a.package,
+      label: a.label || a.package,
+      seconds: usageMap[a.package] || 0,
+      limit: limitMap[a.package] || 0
+    }));
+
+    // Apps con uso que el telefono no mando en el catalogo (raro, pero posible).
+    for (const u of data.usage) {
+      if (!apps.some((a) => a.package === u.package)) {
+        apps.push({
+          package: u.package,
+          label: u.package,
+          seconds: u.seconds,
+          limit: limitMap[u.package] || 0
+        });
+      }
+    }
+
+    apps.sort((a, b) => (b.seconds - a.seconds) || a.label.localeCompare(b.label));
+
+    $("appsMeta").textContent = apps.length ? `${apps.length} apps detectadas` : "";
+
+    if (apps.length === 0) {
+      container.innerHTML = `<p class="muted">Todavía no hay apps reportadas. Abre la app del teléfono y pulsa <strong>Sincronizar ahora</strong>; el catálogo tarda como máximo 15 minutos.</p>`;
       return;
     }
-    list.innerHTML = data.limits
-      .sort((a, b) => a.daily_minutes - b.daily_minutes)
-      .map((l) => `
-        <li>
-          <span>${escapeHtml(labelFor(l.package))} — ${l.daily_minutes} min/día</span>
-          <button class="ghost danger" data-pkg="${escapeHtml(l.package)}">Quitar</button>
-        </li>`).join("");
 
-    list.querySelectorAll("button[data-pkg]").forEach((btn) => {
-      btn.addEventListener("click", () => removeLimit(btn.dataset.pkg));
-    });
+    const filter = ($("appSearch").value || "").trim().toLowerCase();
+    const visible = filter
+      ? apps.filter((a) =>
+          a.label.toLowerCase().includes(filter) ||
+          a.package.toLowerCase().includes(filter))
+      : apps;
+
+    if (visible.length === 0) {
+      container.innerHTML = `<p class="muted">Ninguna app coincide con la búsqueda.</p>`;
+      return;
+    }
+
+    container.innerHTML = visible.map((a) => {
+      const over = a.limit > 0 && a.seconds >= a.limit * 60;
+      const badge = over ? `<span class="badge blocked">Bloqueada hoy</span>` : "";
+      const limitBadge = a.limit > 0 && !over
+        ? `<span class="badge">${a.limit} min/día</span>`
+        : "";
+      const initial = escapeHtml((a.label || "?").charAt(0).toUpperCase());
+      return `
+        <div class="app-row" data-pkg="${escapeHtml(a.package)}">
+          <span class="app-avatar" style="background:${hashColor(a.package)}">${initial}</span>
+          <div class="app-info">
+            <span class="app-name">${escapeHtml(a.label)} ${badge}${limitBadge}</span>
+            <span class="app-pkg">${escapeHtml(a.package)}</span>
+          </div>
+          <span class="app-usage">${a.seconds > 0 ? formatDuration(a.seconds) : "—"}</span>
+          <div class="app-limit">
+            <input type="number" data-limit min="0" max="1440" inputmode="numeric"
+                   placeholder="sin límite" value="${a.limit > 0 ? a.limit : ""}" />
+            <span class="unit">min</span>
+            <button type="button" class="ghost" data-save>Guardar</button>
+          </div>
+        </div>`;
+    }).join("");
   }
 
   function renderBedtimes() {
@@ -325,17 +404,6 @@
     list.querySelectorAll("button[data-id]").forEach((btn) => {
       btn.addEventListener("click", () => removeBedtime(btn.dataset.id));
     });
-  }
-
-  function renderAppSelect() {
-    const select = $("limitApp");
-    if (data.apps.length === 0) {
-      select.innerHTML = `<option value="">(sin apps reportadas)</option>`;
-      return;
-    }
-    select.innerHTML = data.apps.map((a) =>
-      `<option value="${escapeHtml(a.package)}">${escapeHtml(a.label || a.package)}</option>`
-    ).join("");
   }
 
   /* ---------- acciones ---------- */
@@ -379,22 +447,33 @@
     await loadDevices();
   }
 
-  async function saveLimit(event) {
-    event.preventDefault();
+  async function saveLimitFor(pkg, minutes) {
+    if (!current || !pkg) return;
+
+    if (!minutes || minutes < 1) {
+      const { error } = await db.from("app_limits")
+        .delete().eq("device_id", current.id).eq("package", pkg);
+      if (error) return toast(error.message);
+      toast("App sin límite");
+    } else {
+      const safe = Math.min(minutes, 1440);
+      const { error } = await db.from("app_limits").upsert(
+        { device_id: current.id, package: pkg, daily_minutes: safe },
+        { onConflict: "device_id,package" }
+      );
+      if (error) return toast(error.message);
+      toast(`Límite guardado: ${safe} min/día`);
+    }
+
+    await loadDeviceData(current.id);
+  }
+
+  async function removeLimit(pkg) {
     if (!current) return;
-
-    const pkg = $("limitApp").value;
-    const minutes = parseInt($("limitMinutes").value, 10);
-    if (!pkg || !minutes || minutes < 1) return toast("Elige app y minutos");
-
-    const { error } = await db.from("app_limits").upsert(
-      { device_id: current.id, package: pkg, daily_minutes: minutes },
-      { onConflict: "device_id,package" }
-    );
+    const { error } = await db.from("app_limits")
+      .delete().eq("device_id", current.id).eq("package", pkg);
     if (error) return toast(error.message);
-
-    $("limitMinutes").value = "";
-    toast("Límite guardado");
+    toast("Límite eliminado");
     loadDeviceData(current.id);
   }
 

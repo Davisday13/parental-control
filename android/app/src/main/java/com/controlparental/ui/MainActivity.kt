@@ -1,12 +1,15 @@
 package com.controlparental.ui
 
 import android.Manifest
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -20,6 +23,7 @@ import androidx.core.content.ContextCompat
 import com.controlparental.R
 import com.controlparental.data.Prefs
 import com.controlparental.data.SupabaseClient
+import com.controlparental.receiver.ParentalDeviceAdminReceiver
 import com.controlparental.service.ForegroundService
 import com.controlparental.service.SyncWorker
 import com.controlparental.service.UsageTracker
@@ -45,6 +49,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var usageAccessButton: Button
     private lateinit var accessibilityButton: Button
     private lateinit var batteryButton: Button
+    private lateinit var deviceAdminButton: Button
+    private lateinit var changePinButton: Button
     private lateinit var unpairButton: Button
     private lateinit var deviceNameText: TextView
     private lateinit var syncText: TextView
@@ -82,6 +88,8 @@ class MainActivity : AppCompatActivity() {
         usageAccessButton = findViewById(R.id.usageAccessButton)
         accessibilityButton = findViewById(R.id.accessibilityButton)
         batteryButton = findViewById(R.id.batteryButton)
+        deviceAdminButton = findViewById(R.id.deviceAdminButton)
+        changePinButton = findViewById(R.id.changePinButton)
         unpairButton = findViewById(R.id.unpairButton)
         deviceNameText = findViewById(R.id.deviceNameText)
         syncText = findViewById(R.id.syncText)
@@ -90,16 +98,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         saveSetupButton.setOnClickListener {
-            val url = urlInput.text.toString().trim()
-            val key = keyInput.text.toString().trim()
-            if (!url.startsWith("http") || key.isBlank()) {
-                toast("Escribe la URL y la anon key de Supabase")
-                return@setOnClickListener
-            }
-            Prefs.supabaseUrl = url
-            Prefs.anonKey = key
-            toast("Conexión guardada")
-            refreshUi()
+            requireParent { saveSetup() }
         }
 
         pairButton.setOnClickListener { pairDevice() }
@@ -111,45 +110,80 @@ class MainActivity : AppCompatActivity() {
         }
 
         usageAccessButton.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            } catch (_: Exception) {
-                toast("Abre Ajustes > Uso de datos de apps")
+            requireParent {
+                try {
+                    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                } catch (_: Exception) {
+                    toast("Abre Ajustes > Uso de datos de apps")
+                }
             }
         }
 
         accessibilityButton.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            } catch (_: Exception) {
-                toast("Abre Ajustes > Accesibilidad")
+            requireParent {
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {
+                    toast("Abre Ajustes > Accesibilidad")
+                }
             }
         }
 
         batteryButton.setOnClickListener {
-            val intent = Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:$packageName")
-            )
-            try {
-                startActivity(intent)
-            } catch (_: Exception) {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            requireParent {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName")
+                )
+                try {
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
+        }
+
+        deviceAdminButton.setOnClickListener {
+            if (isAdminActive()) {
+                toast("La protección ya está activa")
+            } else {
+                requireParent { requestAdmin() }
+            }
+        }
+
+        changePinButton.setOnClickListener {
+            requireParent {
+                promptCreatePin("Cambiar PIN de padre") { }
             }
         }
 
         unpairButton.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Desvincular")
-                .setMessage("El teléfono dejará de enviar uso y de recibir límites. ¿Continuar?")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Desvincular") { _, _ ->
-                    Prefs.clearPairing()
-                    ForegroundService.stop(this)
-                    refreshUi()
-                }
-                .show()
+            requireParent {
+                AlertDialog.Builder(this)
+                    .setTitle("Desvincular")
+                    .setMessage("El teléfono dejará de enviar uso y de recibir límites. ¿Continuar?")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Desvincular") { _, _ ->
+                        Prefs.clearPairing()
+                        ForegroundService.stop(this)
+                        refreshUi()
+                    }
+                    .show()
+            }
         }
+    }
+
+    private fun saveSetup() {
+        val url = urlInput.text.toString().trim()
+        val key = keyInput.text.toString().trim()
+        if (!url.startsWith("http") || key.isBlank()) {
+            toast("Escribe la URL y la anon key de Supabase")
+            return
+        }
+        Prefs.supabaseUrl = url
+        Prefs.anonKey = key
+        toast("Conexión guardada")
+        refreshUi()
     }
 
     private fun pairDevice() {
@@ -185,6 +219,11 @@ class MainActivity : AppCompatActivity() {
                         }
                         toast("Teléfono vinculado")
                         refreshUi()
+                        if (!Prefs.hasPin) {
+                            promptCreatePin("Crea un PIN de padre") { offerAdmin() }
+                        } else {
+                            offerAdmin()
+                        }
                     }
                     is SupabaseClient.Result.Err -> {
                         statusText.text = "No se pudo emparejar: ${friendlyError(result.message)}"
@@ -225,10 +264,22 @@ class MainActivity : AppCompatActivity() {
             if (!isAccessibilityEnabled()) {
                 parts.add("⚠ Falta activar el bloqueo por accesibilidad")
             }
+            if (!isAdminActive()) {
+                parts.add("⚠ Falta activar la protección (anti-desinstalación)")
+            } else {
+                parts.add("🛡 Protección activa: no se puede desinstalar sin PIN")
+            }
+            if (!Prefs.hasPin) {
+                parts.add("⚠ Sin PIN de padre: cualquiera puede desvincular")
+            }
             if (Prefs.paused) {
                 parts.add("⏸ El padre puso el teléfono en pausa")
             }
             syncText.text = parts.joinToString("\n")
+
+            deviceAdminButton.text =
+                if (isAdminActive()) "Protección activa ✓" else "Activar protección (anti-desinstalación)"
+            deviceAdminButton.isEnabled = !isAdminActive()
 
             renderUsage()
         }
@@ -294,6 +345,120 @@ class MainActivity : AppCompatActivity() {
         message.contains("invalid_token") -> "token inválido"
         message.contains("unauthorized") -> "token no autorizado"
         else -> message
+    }
+
+    /* ---------- PIN y proteccion ---------- */
+
+    private fun adminComponent() = ComponentName(this, ParentalDeviceAdminReceiver::class.java)
+
+    private fun isAdminActive(): Boolean {
+        val dpm = getSystemService(DevicePolicyManager::class.java) ?: return false
+        return dpm.isAdminActive(adminComponent())
+    }
+
+    private fun requestAdmin() {
+        if (isAdminActive()) {
+            toast("La protección ya está activa")
+            refreshUi()
+            return
+        }
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent())
+            putExtra(
+                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "Impide que la app se desinstale o se fuerce su detención. Es visible y se puede quitar con tu PIN."
+            )
+        }
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            toast("Abre Ajustes > Seguridad > Administradores del dispositivo")
+        }
+    }
+
+    private fun offerAdmin() {
+        if (isAdminActive()) return
+        AlertDialog.Builder(this)
+            .setTitle("Protege la app")
+            .setMessage(
+                "Activa la protección para que tu hijo no pueda desinstalar ni " +
+                    "desactivar el control parental sin tu PIN."
+            )
+            .setNegativeButton("Después", null)
+            .setPositiveButton("Activar") { _, _ -> requestAdmin() }
+            .show()
+    }
+
+    /** Pide el PIN del padre (o lo crea la primera vez) antes de una accion sensible. */
+    private fun requireParent(action: () -> Unit) {
+        if (Prefs.inGrace) {
+            action()
+            return
+        }
+        if (!Prefs.hasPin) {
+            promptCreatePin("Crea un PIN de padre") { action() }
+            return
+        }
+
+        val input = pinField("PIN de padre")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("PIN de padre")
+            .setMessage("Solo el padre o la madre puede hacer esto.")
+            .setView(input)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Aceptar", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (Prefs.checkPin(input.text.toString())) {
+                    Prefs.grantGrace(10)
+                    dialog.dismiss()
+                    action()
+                } else {
+                    input.error = "PIN incorrecto"
+                    input.text?.clear()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun promptCreatePin(title: String, onDone: () -> Unit) {
+        val input = pinField("4 a 6 dígitos")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(
+                "Con este PIN podrás desvincular el teléfono o cambiar ajustes. " +
+                    "Tu hijo no lo sabrá."
+            )
+            .setView(input)
+            .setCancelable(false)
+            .setNegativeButton("Ahora no", null)
+            .setPositiveButton("Guardar", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pin = input.text.toString().trim()
+                if (pin.length !in 4..6 || pin.toIntOrNull() == null) {
+                    input.error = "Debe tener de 4 a 6 dígitos"
+                    return@setOnClickListener
+                }
+                Prefs.setPin(pin)
+                Prefs.grantGrace(10)
+                toast("PIN guardado")
+                dialog.dismiss()
+                onDone()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun pinField(hintText: String) = EditText(this).apply {
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        hint = hintText
+        setPadding(48, 24, 48, 24)
     }
 
     private fun requestNotificationPermission() {

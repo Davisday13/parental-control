@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Politica minima. No se usa para nada invasivo; solo mantiene activo
+         el administrador, que es lo que impide desinstalar la app. -->
+    <uses-policies>
+        <force-lock />
+    </uses-policies>
+</device-admin>
