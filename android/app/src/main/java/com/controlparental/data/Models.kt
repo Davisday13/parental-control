@@ -23,6 +23,8 @@ data class SyncConfig(
     val deviceId: String?,
     val name: String?,
     val paused: Boolean,
+    val locked: Boolean,
+    val lockMessage: String?,
     val limits: Map<String, Int>,
     val bedtimes: List<Bedtime>
 )

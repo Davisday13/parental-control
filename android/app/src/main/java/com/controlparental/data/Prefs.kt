@@ -60,6 +60,36 @@ object Prefs {
         get() = sp.getBoolean("paused", false)
         set(value) = sp.edit().putBoolean("paused", value).apply()
 
+    /** El padre bloqueo el telefono desde el panel. */
+    var locked: Boolean
+        get() = sp.getBoolean("locked", false)
+        set(value) = sp.edit().putBoolean("locked", value).apply()
+
+    var lockMessage: String
+        get() = sp.getString("lock_message", "") ?: ""
+        set(value) = sp.edit().putString("lock_message", value).apply()
+
+    /** Minuto hasta el que el padre desbloqueo temporalmente con su PIN. */
+    var lockGraceUntil: Long
+        get() = sp.getLong("lock_grace_until", 0L)
+        set(value) = sp.edit().putLong("lock_grace_until", value).apply()
+
+    val inLockGrace: Boolean
+        get() = System.currentTimeMillis() < lockGraceUntil
+
+    fun grantLockGrace(minutes: Int) {
+        lockGraceUntil = System.currentTimeMillis() + minutes * 60_000L
+    }
+
+    /** Intentos fallidos de PIN en la pantalla de bloqueo. */
+    var lockAttempts: Int
+        get() = sp.getInt("lock_attempts", 0)
+        set(value) = sp.edit().putInt("lock_attempts", value).apply()
+
+    var lockBlockedUntil: Long
+        get() = sp.getLong("lock_blocked_until", 0L)
+        set(value) = sp.edit().putLong("lock_blocked_until", value).apply()
+
     /** Hash SHA-256 del PIN del padre. Vacio = todavia no hay PIN. */
     var pinHash: String
         get() = sp.getString("pin_hash", "") ?: ""

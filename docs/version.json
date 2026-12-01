@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.2.4",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.2.4/controlparental-v1.2.4.apk",
-  "sha256": "b5a0d0895129941581ebbed407f27cdf28219d78a639c03e7f3e91f9949bdce7",
-  "notes": "Más fabricantes vigilados (Huawei, OPPO, vivo, Motorola, Pixel…), bloqueo de Restablecer de fábrica y Depuración USB, y aviso si falta el administrador o la accesibilidad."
+  "versionCode": 7,
+  "versionName": "1.3.0",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.0/controlparental-v1.3.0.apk",
+  "sha256": "0f7ff32621ef6cbb72cc5383d354a39619a04887b70f22db4d69474af7403ffe",
+  "notes": "Botón «Bloquear teléfono» en el panel: pantalla de advertencia a pantalla completa, solo llamadas y emergencias, desbloqueo con PIN durante 15 minutos."
 }

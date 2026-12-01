@@ -283,6 +283,9 @@ class MainActivity : AppCompatActivity() {
             if (Prefs.paused) {
                 parts.add("⏸ El padre puso el teléfono en pausa")
             }
+            if (Prefs.locked) {
+                parts.add("🔒 El padre bloqueó el teléfono")
+            }
             syncText.text = parts.joinToString("\n")
 
             deviceAdminButton.text =

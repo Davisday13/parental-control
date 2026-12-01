@@ -64,6 +64,10 @@ Telefono del hijo (Android)              Supabase (gratis)            Panel del 
 > [`supabase/updates.sql`](supabase/updates.sql). Activa el historial de apps
 > instaladas/actualizadas y la versión de cada app. El panel sigue funcionando
 > aunque no lo ejecutes; solo no verás la tarjeta *Actividad de apps*.
+>
+> Para el botón **Bloquear teléfono** ejecuta **una vez**
+> [`supabase/lock.sql`](supabase/lock.sql). Ese script ya incluye lo de
+> `updates.sql`, así que también sirve si no lo habías ejecutado.
 
 > El plan gratis de Supabase pausa proyectos inactivos tras ~7 días sin uso.
 > Con la app sincronizando cada 15 minutos no debería pasar.
@@ -223,6 +227,10 @@ Para publicar una versión nueva:
 - **Actividad de apps**: avisa cuando se instala una app nueva o se actualiza una
   existente en el teléfono.
 - **Horario de descanso**: por ejemplo 21:00–07:00 de lunes a viernes.
+- **Bloquear teléfono**: muestra una pantalla de advertencia a pantalla completa y
+  no deja abrir ninguna app. Solo quedan disponibles las llamadas, las emergencias,
+  el reloj/alarma y la pantalla de inicio. Se desbloquea desde el mismo botón del
+  panel; en el teléfono, el padre puede desbloquear **15 minutos** con su PIN.
 - **Pausar**: suspende todo el control temporalmente.
 - **Eliminar**: borra el teléfono y sus datos.
 
@@ -244,7 +252,10 @@ pulsa **Sincronizar ahora** en la app del teléfono.
     la app detecta esas pantallas y vuelve al inicio con un aviso.
   - Desvincular o cambiar ajustes desde la app: pide el PIN del padre.
 - **Límites honestos** (sin *device owner*, que exige formatear el teléfono y un PC):
-  - El padre puede saltarse el bloqueo durante 10 minutos después de escribir su PIN.
+  - El padre puede saltarse el bloqueo durante 5 minutos después de escribir su PIN
+    (y 15 minutos en la pantalla de *teléfono bloqueado*).
+  - El botón **Bloquear teléfono** es una pantalla de advertencia de la app, no un
+    bloqueo del sistema: las llamadas y emergencias siguen funcionando a propósito.
   - Un niño con conocimientos podría reiniciar en **modo seguro** (donde los servicios de
     accesibilidad y administradores están desactivados) y desinstalar. Es un caso extremo;
     si te preocupa, revisa el teléfono de vez en cuando.
@@ -266,7 +277,8 @@ parental/
 │   ├── schema.sql              # tablas, RLS y funciones RPC
 │   ├── functions.sql           # solo funciones (reparacion)
 │   ├── grants.sql              # permisos del panel
-│   └── updates.sql             # historial de apps instaladas/actualizadas
+│   ├── updates.sql             # historial de apps instaladas/actualizadas
+│   └── lock.sql                # bloqueo total del telefono desde el panel
 ├── docs/                       # panel web (GitHub Pages)
 │   ├── index.html
 │   ├── app.js

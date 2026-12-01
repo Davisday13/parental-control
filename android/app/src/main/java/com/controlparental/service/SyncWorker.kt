@@ -43,6 +43,8 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
                 if (!cfg.deviceId.isNullOrBlank()) Prefs.deviceId = cfg.deviceId
                 if (!cfg.name.isNullOrBlank()) Prefs.deviceName = cfg.name
                 Prefs.paused = cfg.paused
+                Prefs.locked = cfg.locked
+                Prefs.lockMessage = cfg.lockMessage ?: ""
                 Prefs.setLimits(cfg.limits)
                 Prefs.setBedtimes(cfg.bedtimes)
                 Prefs.lastSync = System.currentTimeMillis()

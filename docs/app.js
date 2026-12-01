@@ -104,6 +104,7 @@
       if (current) loadDeviceData(current.id);
     });
     $("pauseBtn").addEventListener("click", togglePause);
+    $("lockDeviceBtn").addEventListener("click", toggleLock);
     $("deleteDeviceBtn").addEventListener("click", deleteDevice);
     $("bedtimeForm").addEventListener("submit", saveBedtime);
 
@@ -244,6 +245,12 @@
       ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
       : "Todavía no se ha conectado";
     $("pauseBtn").textContent = device.paused ? "Reanudar" : "Pausar";
+    $("lockDeviceBtn").textContent = device.locked ? "Desbloquear teléfono" : "Bloquear teléfono";
+    $("lockDeviceBtn").classList.toggle("danger", !!device.locked);
+
+    if (device.locked) {
+      $("deviceMeta").textContent += " · 🔒 Teléfono bloqueado";
+    }
 
     renderDevices();
     loadDeviceData(id);
@@ -463,6 +470,35 @@
       .eq("id", current.id);
     if (error) return toast(error.message);
     toast(current.paused ? "Teléfono reanudado" : "Teléfono en pausa");
+    await loadDevices();
+  }
+
+  async function toggleLock() {
+    if (!current) return;
+
+    const goingToLock = !current.locked;
+    if (goingToLock) {
+      const ok = confirm(
+        `¿Bloquear el teléfono de ${current.name}?\n\n` +
+        "Se mostrará una pantalla de advertencia y no podrá usar ninguna app " +
+        "(solo llamadas y emergencias). Para desbloquearlo, vuelve aquí."
+      );
+      if (!ok) return;
+    }
+
+    const { error } = await db
+      .from("devices")
+      .update({ locked: goingToLock })
+      .eq("id", current.id);
+
+    if (error) {
+      if (String(error.message).includes("locked")) {
+        return toast("Falta ejecutar supabase/lock.sql en Supabase");
+      }
+      return toast(error.message);
+    }
+
+    toast(goingToLock ? "Teléfono bloqueado" : "Teléfono desbloqueado");
     await loadDevices();
   }
 

@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import com.controlparental.data.Prefs
+import com.controlparental.ui.LockScreen
 import java.util.Calendar
 import java.util.Locale
 
@@ -23,6 +24,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedPackage = ""
     private var lastBlockedAt = 0L
     private var lastGuardAt = 0L
+    private var lastLockShownAt = 0L
     private val usageCache = mutableMapOf<String, Pair<Long, Long>>()
 
     /** Revisa cada 15 s aunque el nino no cambie de ventana. */
@@ -209,6 +211,23 @@ class AppBlockAccessibilityService : AccessibilityService() {
         if (pkg.isBlank()) return
         if (pkg == packageName) return          // deja usar esta app
         if (pkg == "com.android.systemui") return
+
+        // Bloqueo total pedido por el padre desde el panel.
+        if (Prefs.locked) {
+            if (Prefs.inLockGrace) {
+                LockScreen.hide()
+            } else if (LockScreen.isAllowedWhileLocked(pkg)) {
+                LockScreen.hide()
+                return
+            } else {
+                val now = System.currentTimeMillis()
+                if (now - lastLockShownAt > 1000) {
+                    lastLockShownAt = now
+                    LockScreen.show(this, Prefs.lockMessage)
+                }
+                return
+            }
+        }
 
         val reason = blockReason(pkg) ?: return
 
