@@ -121,6 +121,22 @@ object Prefs {
         graceUntil = System.currentTimeMillis() + minutes * 60_000L
     }
 
+    /**
+     * Paso corto por Ajustes para que el padre pueda conceder un permiso
+     * (uso de apps, accesibilidad, bateria, instalar apps). No permite
+     * desinstalar ni ver Info de la app.
+     */
+    var settingsPassUntil: Long
+        get() = sp.getLong("settings_pass_until", 0L)
+        set(value) = sp.edit().putLong("settings_pass_until", value).apply()
+
+    val inSettingsPass: Boolean
+        get() = System.currentTimeMillis() < settingsPassUntil
+
+    fun grantSettingsPass(seconds: Int) {
+        settingsPassUntil = System.currentTimeMillis() + seconds * 1000L
+    }
+
     private fun sha256(value: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
         return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }

@@ -80,9 +80,23 @@ class AppBlockAccessibilityService : AccessibilityService() {
             name.contains("reset") ||
             name.contains("factory")
 
-        // Con PIN reciente solo se permiten esas pantallas; Info de app y
-        // desinstalar siguen bloqueados aunque el padre este en gracia.
-        if (Prefs.inGrace && parentScreen) return
+        // Pantallas de nuestra propia app: nunca se permiten, ni con PIN.
+        val ourAppScreen = name.contains("appinfo") ||
+            name.contains("applicationdetail") ||
+            name.contains("installedapp") ||
+            name.contains("uninstall") ||
+            name.contains("forcestop") ||
+            name.contains("force.stop")
+
+        // El padre ya escribio su PIN en la app (o pulso un boton de permisos).
+        // Durante unos minutos puede moverse por Ajustes para conceder acceso
+        // al uso, accesibilidad, bateria, administrador o instalar apps.
+        // Info de nuestra app y desinstalar siguen cerrados.
+        if ((Prefs.inGrace || Prefs.inSettingsPass) && !ourAppScreen &&
+            !windowHasOurAppAndDanger()
+        ) {
+            return
+        }
 
         val dangerTitle = text.contains("desinstalar") ||
             text.contains("uninstall") ||

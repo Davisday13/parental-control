@@ -127,6 +127,7 @@ class MainActivity : AppCompatActivity() {
 
         usageAccessButton.setOnClickListener {
             requireParent {
+                Prefs.grantSettingsPass(180)
                 try {
                     startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                 } catch (_: Exception) {
@@ -137,6 +138,7 @@ class MainActivity : AppCompatActivity() {
 
         accessibilityButton.setOnClickListener {
             requireParent {
+                Prefs.grantSettingsPass(180)
                 try {
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 } catch (_: Exception) {
@@ -147,6 +149,7 @@ class MainActivity : AppCompatActivity() {
 
         batteryButton.setOnClickListener {
             requireParent {
+                Prefs.grantSettingsPass(180)
                 val intent = Intent(
                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                     Uri.parse("package:$packageName")
@@ -163,7 +166,10 @@ class MainActivity : AppCompatActivity() {
             if (isAdminActive()) {
                 toast("La protección ya está activa")
             } else {
-                requireParent { requestAdmin() }
+                requireParent {
+                    Prefs.grantSettingsPass(180)
+                    requestAdmin()
+                }
             }
         }
 
@@ -538,6 +544,7 @@ class MainActivity : AppCompatActivity() {
     private fun startUpdate(info: UpdateChecker.Info) {
         // El padre esta actualizando: dejamos pasar por Ajustes/instalador.
         Prefs.grantGrace(5)
+        Prefs.grantSettingsPass(300)
 
         if (!UpdateChecker.canInstall(this)) {
             pendingUpdate = info

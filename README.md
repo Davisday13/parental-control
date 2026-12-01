@@ -172,6 +172,11 @@ parental\android\app\build\outputs\apk\debug\app-debug.apk
    y Android bloquea **Desinstalar** y **Forzar detención** hasta que se desactive ese
    administrador (para lo cual hace falta el PIN).
 
+> **Todos los permisos se abren desde la app** con sus botones (*Acceso al uso de apps*,
+> *Accesibilidad*, *Batería*, *Activar protección*). Al escribir el PIN de padre, la app
+> deja **5 minutos** para moverte por Ajustes sin que el guardián te expulse. La pantalla
+> de información de Control Parental y el botón *Desinstalar* siguen cerrados siempre.
+
 > **Android 13 o superior:** si al activar la accesibilidad sale *"Ajustes restringidos"*,
 > ve a **Ajustes > Apps > Control Parental > menú ⋮ > Permitir ajustes restringidos**
 > y vuelve a intentarlo. Es una protección de Android para APKs instalados a mano.

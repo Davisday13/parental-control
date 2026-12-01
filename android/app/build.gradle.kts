@@ -11,8 +11,8 @@ android {
         applicationId = "com.controlparental"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.3.2"
+        versionCode = 10
+        versionName = "1.3.3"
     }
 
     buildTypes {

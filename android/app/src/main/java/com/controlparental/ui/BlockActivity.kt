@@ -102,6 +102,7 @@ class BlockActivity : AppCompatActivity() {
                     Prefs.lockBlockedUntil = 0L
                     Prefs.grantLockGrace(15)
                     Prefs.grantGrace(15)
+                    Prefs.grantSettingsPass(180)
                     toast("Desbloqueado 15 minutos")
                     dialog.dismiss()
                     finish()
