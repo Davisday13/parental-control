@@ -16,6 +16,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="app.js" defer></script>
+  <script src="recovery.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -49,6 +50,9 @@
       <p class="muted">
         <span id="authSwitchText" class="hidden"></span>
         <a href="#" id="authSwitch" class="hidden"></a>
+      </p>
+      <p class="muted">
+        <a href="#" id="forgotPassword">¿Olvidaste tu contraseña?</a>
       </p>
       <p class="muted small">
         Las cuentas se crean solo desde Supabase (Authentication → Users).
@@ -145,6 +149,24 @@
       </section>
     </section>
   </main>
+
+  <div id="recoveryModal" class="modal hidden">
+    <div class="modal-card card">
+      <h2>Nueva contraseña</h2>
+      <p class="muted">Escribe una contraseña nueva para tu cuenta de padre.</p>
+      <label>Contraseña
+        <input type="password" id="newPassword" minlength="6" autocomplete="new-password" />
+      </label>
+      <label>Repite la contraseña
+        <input type="password" id="newPassword2" minlength="6" autocomplete="new-password" />
+      </label>
+      <p class="error" id="recoveryError"></p>
+      <div class="row">
+        <button id="saveNewPassword" type="button">Guardar contraseña</button>
+        <button id="closeRecovery" type="button" class="ghost">Cancelar</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
 

@@ -298,5 +298,21 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   .topbar { padding-top: calc(14px + env(safe-area-inset-top)); }
 }
 
+/* Ventana para poner la contraseña nueva */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(16, 22, 20, .6);
+}
+.modal.hidden { display: none; }
+.modal-card { width: 100%; max-width: 420px; }
+.modal-card label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+
+
 
 
