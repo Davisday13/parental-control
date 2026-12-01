@@ -58,6 +58,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var syncText: TextView
     private lateinit var usageContainer: LinearLayout
 
+    /** Actualización pendiente de permiso de instalación. */
+    private var pendingUpdate: UpdateChecker.Info? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
@@ -73,7 +76,16 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshUi()
-        checkForUpdates(manual = false)
+
+        // Si el padre fue a conceder "instalar apps desconocidas", seguimos solos.
+        val pending = pendingUpdate
+        if (pending != null) {
+            if (UpdateChecker.canInstall(this)) {
+                startUpdate(pending)
+            }
+        } else {
+            checkForUpdates(manual = false)
+        }
     }
 
     private fun bindViews() {
@@ -524,14 +536,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startUpdate(info: UpdateChecker.Info) {
+        // El padre esta actualizando: dejamos pasar por Ajustes/instalador.
+        Prefs.grantGrace(5)
+
         if (!UpdateChecker.canInstall(this)) {
+            pendingUpdate = info
             AlertDialog.Builder(this)
                 .setTitle("Permiso necesario")
                 .setMessage(
-                    "Android necesita que permitas instalar apps desde Control Parental. " +
-                        "Te llevo a ese ajuste; vuelve a la app y pulsa Actualizar otra vez."
+                    "Android necesita que permitas instalar apps desde Control Parental.\n\n" +
+                        "Al volver de ese ajuste, la actualización continuará sola."
                 )
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Cancelar") { _, _ -> pendingUpdate = null }
                 .setPositiveButton("Abrir ajuste") { _, _ ->
                     UpdateChecker.openInstallPermission(this)
                 }
@@ -539,6 +555,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        pendingUpdate = null
         toast("Descargando actualización…")
         thread {
             val result = UpdateChecker.download(this, info)
@@ -546,16 +563,25 @@ class MainActivity : AppCompatActivity() {
                 when (result) {
                     is UpdateChecker.Result.Ok -> {
                         try {
+                            Prefs.grantGrace(5)
                             UpdateChecker.install(this, result.value)
                         } catch (e: Exception) {
-                            toast("No se pudo abrir el instalador: ${e.message}")
+                            showError("No se pudo abrir el instalador", e.message)
                         }
                     }
                     is UpdateChecker.Result.Err ->
-                        toast("Error al descargar: ${result.message}")
+                        showError("No se pudo descargar la actualización", result.message)
                 }
             }
         }
+    }
+
+    private fun showError(title: String, detail: String?) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(detail ?: "Error desconocido")
+            .setPositiveButton("Entendido", null)
+            .show()
     }
 
     private fun requestNotificationPermission() {
