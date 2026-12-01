@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.1",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.2.1/controlparental-v1.2.1.apk",
-  "sha256": "1a17146943e473eb3cc4524b22f79e1b33cb45fd09e88ad17b9dc42a2d8da390",
-  "notes": "Protección más estricta: bloquea pantallas de Ajustes para desinstalar/desactivar y avisa al intentar quitar el administrador."
+  "versionCode": 4,
+  "versionName": "1.2.2",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.2.2/controlparental-v1.2.2.apk",
+  "sha256": "76fab20e688f7961ad9fa2eda35f63f8fa9783399b9a401aa93a5e2195d48610",
+  "notes": "Bloqueo más agresivo de Ajustes/Información de la app para impedir desinstalar o desactivar la protección."
 }

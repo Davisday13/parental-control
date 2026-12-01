@@ -48,7 +48,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isBlank()) return
 
-        guardSettings(pkg, event.className?.toString().orEmpty())
+        val cls = event.className?.toString().orEmpty()
+        val text = event.text?.joinToString(" ")?.lowercase(Locale.ROOT).orEmpty()
+        guardSettings(pkg, cls, text)
 
         foregroundPackage = pkg
         evaluate(pkg)
@@ -59,14 +61,17 @@ class AppBlockAccessibilityService : AccessibilityService() {
      * o desinstala la app. El padre puede pasar durante unos minutos despues
      * de escribir su PIN en la app (Prefs.inGrace).
      */
-    private fun guardSettings(pkg: String, className: String) {
+    private fun guardSettings(pkg: String, className: String, windowText: String) {
         if (!Prefs.isPaired || Prefs.inGrace) return
 
         val name = className.lowercase(Locale.ROOT)
         val pkgLower = pkg.lowercase(Locale.ROOT)
+        val text = windowText.lowercase(Locale.ROOT)
 
         val guarded = when {
-            // Pantallas sensibles dentro de Ajustes (AOSP + fabricantes)
+            // Pantallas sensibles dentro de Ajustes (AOSP + fabricantes).
+            // SubSettings/SpaActivity son contenedores genericos en Android moderno;
+            // los bloqueamos porque ahi viven App info, Accesibilidad, Device Admin, etc.
             isSettings(pkgLower) -> name.contains("accessibility") ||
                 name.contains("usageaccess") ||
                 name.contains("deviceadmin") ||
@@ -74,19 +79,29 @@ class AppBlockAccessibilityService : AccessibilityService() {
                 name.contains("appinfo") ||
                 name.contains("applicationdetail") ||
                 name.contains("installedapp") ||
-                name.contains("manageapplications") ||
+                name.contains("manageapplication") ||
                 name.contains("specialappaccess") ||
                 name.contains("uninstall") ||
                 name.contains("force.stop") ||
-                name.contains("forcestop")
+                name.contains("forcestop") ||
+                name.contains("subsettings") ||
+                name.contains("spaactivity") ||
+                name.endsWith(".settings\$appinfo") ||
+                text.contains("control parental") ||
+                text.contains("desinstalar") ||
+                text.contains("uninstall") ||
+                text.contains("forzar detención") ||
+                text.contains("force stop") ||
+                text.contains("administrador de dispositivo") ||
+                text.contains("device admin")
 
             // Bloquear desinstalacion; permitir instalacion (p.ej. auto-actualizacion).
             pkgLower.contains("packageinstaller") ||
                 pkgLower.contains("package.installer") -> {
-                name.contains("uninstall") || name.contains("delete") || name.contains("remove")
+                name.contains("uninstall") || name.contains("delete") || name.contains("remove") ||
+                    text.contains("desinstalar") || text.contains("uninstall")
             }
 
-            // Tiendas/gestores que permiten desinstalar o instalar APKs
             pkgLower == "com.google.android.packageinstaller.uninstaller" -> true
 
             else -> false
