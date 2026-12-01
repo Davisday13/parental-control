@@ -47,8 +47,11 @@
         <button type="submit" id="authSubmit">Entrar</button>
       </form>
       <p class="muted">
-        <span id="authSwitchText">¿No tienes cuenta?</span>
-        <a href="#" id="authSwitch">Crear cuenta</a>
+        <span id="authSwitchText" class="hidden"></span>
+        <a href="#" id="authSwitch" class="hidden"></a>
+      </p>
+      <p class="muted small">
+        Las cuentas se crean solo desde Supabase (Authentication → Users).
       </p>
       <p class="error" id="authError"></p>
     </section>

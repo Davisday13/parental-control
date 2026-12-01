@@ -77,6 +77,11 @@ Telefono del hijo (Android)              Supabase (gratis)            Panel del 
 En **Authentication > Providers > Email** puedes desactivar *Confirm email* mientras
 pruebas. Si lo dejas activo, el padre tendrá que confirmar el correo antes de entrar.
 
+> **Importante:** cuando ya tengas tu cuenta de padre, desactiva
+> **Authentication > Providers > Email > Allow new users to sign up**.
+> Así nadie más puede registrarse desde el panel. Para crear otros administradores,
+> usa **Authentication > Users > Add user** (solo tú, desde tu cuenta de Supabase).
+
 ---
 
 ## Paso 2 — Rellenar la configuración
