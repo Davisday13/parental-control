@@ -72,7 +72,11 @@ class AppBlockAccessibilityService : AccessibilityService() {
         val parentScreen = name.contains("accessibility") ||
             name.contains("usageaccess") ||
             name.contains("deviceadmin") ||
-            name.contains("device_admin")
+            name.contains("device_admin") ||
+            name.contains("development") ||
+            name.contains("applicationsettings") ||
+            name.contains("reset") ||
+            name.contains("factory")
 
         // Con PIN reciente solo se permiten esas pantallas; Info de app y
         // desinstalar siguen bloqueados aunque el padre este en gracia.
@@ -87,7 +91,16 @@ class AppBlockAccessibilityService : AccessibilityService() {
             text.contains("informacion de la app") ||
             text.contains("app info") ||
             text.contains("administrador de dispositivo") ||
-            text.contains("device admin")
+            text.contains("device admin") ||
+            text.contains("restablecer") ||
+            text.contains("factory reset") ||
+            text.contains("borrar todos los datos") ||
+            text.contains("erase all data") ||
+            text.contains("depuración usb") ||
+            text.contains("depuracion usb") ||
+            text.contains("usb debugging") ||
+            text.contains("opciones de desarrollador") ||
+            text.contains("developer options")
 
         // SubSettings/SpaActivity son contenedores genericos en Android moderno:
         // ahi viven Info de la app, Accesibilidad, Administradores, etc.
@@ -106,7 +119,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
             name.contains("forcestop")
 
         val guarded = when {
-            isSettings(pkgLower) -> guardedInSettings
+            isSettings(pkgLower) -> guardedInSettings || windowHasOurAppAndDanger()
 
             // Instalador/desinstalador: permitir instalar, bloquear desinstalar.
             pkgLower.contains("packageinstaller") ||
@@ -173,7 +186,23 @@ class AppBlockAccessibilityService : AccessibilityService() {
             pkgLower == "com.android.settings.intelligence" ||
             pkgLower == "com.miui.securitycenter" ||
             pkgLower == "com.samsung.android.lool" ||
-            pkgLower.endsWith(".settings")
+            pkgLower == "com.samsung.android.sm" ||
+            pkgLower == "com.huawei.systemmanager" ||
+            pkgLower == "com.coloros.safecenter" ||
+            pkgLower == "com.oplus.safecenter" ||
+            pkgLower == "com.oplus.battery" ||
+            pkgLower == "com.vivo.permissionmanager" ||
+            pkgLower == "com.iqoo.secure" ||
+            pkgLower == "com.motorola.security" ||
+            pkgLower == "com.motorola.motocare" ||
+            pkgLower == "com.google.android.apps.security.securitycenter" ||
+            pkgLower == "com.transsion.phonemaster" ||
+            pkgLower == "com.asus.mobilemanager" ||
+            pkgLower == "com.lenovo.security" ||
+            pkgLower == "com.zte.security" ||
+            pkgLower.endsWith(".settings") ||
+            pkgLower.endsWith(".securitycenter") ||
+            pkgLower.endsWith(".safecenter")
     }
 
     private fun evaluate(pkg: String) {

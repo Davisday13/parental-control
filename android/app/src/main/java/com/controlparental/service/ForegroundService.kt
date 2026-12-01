@@ -39,8 +39,10 @@ class ForegroundService : Service() {
                 // Sync cada ~6 min (3 ticks de 2 min)
                 if (tick % 3 == 0) SyncWorker.enqueueNow(this@ForegroundService)
 
-                if (Prefs.accessibilitySeen && !isAccessibilityEnabled()) {
-                    notifyProtectionOff()
+                val accessibilityOn = isAccessibilityEnabled()
+                val adminOn = isAdminActive()
+                if (!accessibilityOn || !adminOn) {
+                    notifyProtectionOff(accessibilityOn, adminOn)
                 } else {
                     cancelProtectionWarning()
                 }
@@ -100,7 +102,17 @@ class ForegroundService : Service() {
         return enabled.contains(packageName)
     }
 
-    private fun notifyProtectionOff() {
+    private fun isAdminActive(): Boolean {
+        val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java) ?: return false
+        return dpm.isAdminActive(
+            android.content.ComponentName(
+                this,
+                com.controlparental.receiver.ParentalDeviceAdminReceiver::class.java
+            )
+        )
+    }
+
+    private fun notifyProtectionOff(accessibilityOn: Boolean, adminOn: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
             != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -110,14 +122,24 @@ class ForegroundService : Service() {
 
         val open = PendingIntent.getActivity(
             this, 1,
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+            Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
 
+        val message = when {
+            !adminOn && !accessibilityOn ->
+                "Falta la protección anti-desinstalación y el bloqueo. Ábrela para activarlos."
+            !adminOn ->
+                "La protección anti-desinstalación está apagada. Ábrela para activarla."
+            else ->
+                "El bloqueo por accesibilidad está apagado. Ábrela para activarlo."
+        }
+
         val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("El bloqueo está desactivado")
-            .setContentText("Toca aquí para volver a activar el control parental.")
+            .setContentTitle("Protección incompleta")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(open)
