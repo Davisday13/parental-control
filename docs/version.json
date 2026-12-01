@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "1.2.2",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.2.2/controlparental-v1.2.2.apk",
-  "sha256": "76fab20e688f7961ad9fa2eda35f63f8fa9783399b9a401aa93a5e2195d48610",
-  "notes": "Bloqueo más agresivo de Ajustes/Información de la app para impedir desinstalar o desactivar la protección."
+  "versionCode": 5,
+  "versionName": "1.2.3",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.2.3/controlparental-v1.2.3.apk",
+  "sha256": "78d9931db6220aba34d73aa79b24331a9237eed467c65df50642f3a4c952005f",
+  "notes": "Bloquea Información de la app y la desinstalación aunque el PIN se haya usado hace poco. Instálala y vuelve a activar la accesibilidad."
 }

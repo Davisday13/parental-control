@@ -62,47 +62,62 @@ class AppBlockAccessibilityService : AccessibilityService() {
      * de escribir su PIN en la app (Prefs.inGrace).
      */
     private fun guardSettings(pkg: String, className: String, windowText: String) {
-        if (!Prefs.isPaired || Prefs.inGrace) return
+        if (!Prefs.isPaired) return
 
         val name = className.lowercase(Locale.ROOT)
         val pkgLower = pkg.lowercase(Locale.ROOT)
         val text = windowText.lowercase(Locale.ROOT)
 
+        // Pantallas que el padre necesita tocar justo despues de poner su PIN.
+        val parentScreen = name.contains("accessibility") ||
+            name.contains("usageaccess") ||
+            name.contains("deviceadmin") ||
+            name.contains("device_admin")
+
+        // Con PIN reciente solo se permiten esas pantallas; Info de app y
+        // desinstalar siguen bloqueados aunque el padre este en gracia.
+        if (Prefs.inGrace && parentScreen) return
+
+        val dangerTitle = text.contains("desinstalar") ||
+            text.contains("uninstall") ||
+            text.contains("forzar detención") ||
+            text.contains("forzar detencion") ||
+            text.contains("force stop") ||
+            text.contains("información de la app") ||
+            text.contains("informacion de la app") ||
+            text.contains("app info") ||
+            text.contains("administrador de dispositivo") ||
+            text.contains("device admin")
+
+        // SubSettings/SpaActivity son contenedores genericos en Android moderno:
+        // ahi viven Info de la app, Accesibilidad, Administradores, etc.
+        val genericSettings = name.contains("subsettings") || name.contains("spaactivity")
+
+        val guardedInSettings = parentScreen ||
+            genericSettings ||
+            dangerTitle ||
+            name.contains("appinfo") ||
+            name.contains("applicationdetail") ||
+            name.contains("installedapp") ||
+            name.contains("manageapplication") ||
+            name.contains("specialappaccess") ||
+            name.contains("uninstall") ||
+            name.contains("force.stop") ||
+            name.contains("forcestop")
+
         val guarded = when {
-            // Pantallas sensibles dentro de Ajustes (AOSP + fabricantes).
-            // SubSettings/SpaActivity son contenedores genericos en Android moderno;
-            // los bloqueamos porque ahi viven App info, Accesibilidad, Device Admin, etc.
-            isSettings(pkgLower) -> name.contains("accessibility") ||
-                name.contains("usageaccess") ||
-                name.contains("deviceadmin") ||
-                name.contains("device_admin") ||
-                name.contains("appinfo") ||
-                name.contains("applicationdetail") ||
-                name.contains("installedapp") ||
-                name.contains("manageapplication") ||
-                name.contains("specialappaccess") ||
-                name.contains("uninstall") ||
-                name.contains("force.stop") ||
-                name.contains("forcestop") ||
-                name.contains("subsettings") ||
-                name.contains("spaactivity") ||
-                name.endsWith(".settings\$appinfo") ||
-                text.contains("control parental") ||
-                text.contains("desinstalar") ||
-                text.contains("uninstall") ||
-                text.contains("forzar detención") ||
-                text.contains("force stop") ||
-                text.contains("administrador de dispositivo") ||
-                text.contains("device admin")
+            isSettings(pkgLower) -> guardedInSettings
 
-            // Bloquear desinstalacion; permitir instalacion (p.ej. auto-actualizacion).
+            // Instalador/desinstalador: permitir instalar, bloquear desinstalar.
             pkgLower.contains("packageinstaller") ||
-                pkgLower.contains("package.installer") -> {
-                name.contains("uninstall") || name.contains("delete") || name.contains("remove") ||
-                    text.contains("desinstalar") || text.contains("uninstall")
-            }
+                pkgLower.contains("package.installer") ->
+                name.contains("uninstall") || name.contains("delete") ||
+                    dangerTitle
 
-            pkgLower == "com.google.android.packageinstaller.uninstaller" -> true
+            // Dialogos de desinstalacion del lanzador o de tiendas.
+            pkgLower.contains("launcher") ||
+                pkgLower.contains("play.store") ||
+                pkgLower.contains("vending") -> windowHasOurAppAndDanger()
 
             else -> false
         }
@@ -115,6 +130,42 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
         performGlobalAction(GLOBAL_ACTION_HOME)
         toast("Ajustes protegidos. Pídele el PIN a tu padre o madre.")
+    }
+
+    /**
+     * Busca en la ventana activa nuestro nombre y una palabra de desinstalacion.
+     * Solo se usa para dialogos del lanzador/tienda; no se guarda nada.
+     */
+    private fun windowHasOurAppAndDanger(): Boolean {
+        val root = try {
+            rootInActiveWindow
+        } catch (_: Exception) {
+            null
+        } ?: return false
+
+        var sawName = false
+        var sawDanger = false
+
+        fun visit(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 30 || (sawName && sawDanger)) return
+            val t = node.text?.toString()?.lowercase(Locale.ROOT).orEmpty()
+            val d = node.contentDescription?.toString()?.lowercase(Locale.ROOT).orEmpty()
+            for (value in listOf(t, d)) {
+                if (value.contains("control parental")) sawName = true
+                if (value.contains("desinstalar") || value.contains("uninstall")) sawDanger = true
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+
+        return try {
+            visit(root, 0)
+            sawName && sawDanger
+        } finally {
+            try {
+                root.recycle()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun isSettings(pkgLower: String): Boolean {

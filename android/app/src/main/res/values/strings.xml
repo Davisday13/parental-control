@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Control Parental</string>
     <string name="accessibility_label">Control Parental - bloqueo de apps</string>
-    <string name="accessibility_description">Permite bloquear apps cuando se agota el tiempo diario o durante el horario de descanso. Solo lee el nombre del paquete de la app en primer plano; no lee texto, mensajes ni contenido de la pantalla.</string>
+    <string name="accessibility_description">Bloquea apps cuando se agota el tiempo diario o durante el descanso, e impide entrar a Ajustes para desinstalar o desactivar el control. Para eso mira el nombre de la app en primer plano y el título de las pantallas de Ajustes; no guarda texto, mensajes ni contenido de la pantalla.</string>
     <string name="notification_title">Control parental activo</string>
     <string name="notification_text">Sincronizando uso de apps con el panel del padre.</string>
 </resources>
