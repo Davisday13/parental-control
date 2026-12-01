@@ -244,7 +244,7 @@
     $("deviceMeta").textContent = device.last_seen
       ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
       : "Todavía no se ha conectado";
-    $("pauseBtn").textContent = device.paused ? "Reanudar" : "Pausar";
+    $("pauseBtn").textContent = device.paused ? "Reanudar control" : "Pausar control";
     $("lockDeviceBtn").textContent = device.locked ? "Desbloquear teléfono" : "Bloquear teléfono";
     $("lockDeviceBtn").classList.toggle("danger", !!device.locked);
 
@@ -469,7 +469,7 @@
       .update({ paused: !current.paused })
       .eq("id", current.id);
     if (error) return toast(error.message);
-    toast(current.paused ? "Teléfono reanudado" : "Teléfono en pausa");
+    toast(current.paused ? "Control reanudado" : "Control en pausa: sin límites ni horarios");
     await loadDevices();
   }
 

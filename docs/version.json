@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.3.0",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.0/controlparental-v1.3.0.apk",
-  "sha256": "0f7ff32621ef6cbb72cc5383d354a39619a04887b70f22db4d69474af7403ffe",
-  "notes": "Botón «Bloquear teléfono» en el panel: pantalla de advertencia a pantalla completa, solo llamadas y emergencias, desbloqueo con PIN durante 15 minutos."
+  "versionCode": 8,
+  "versionName": "1.3.1",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.1/controlparental-v1.3.1.apk",
+  "sha256": "916d235c051defe1ed1b75b9e6dfc9e7c30f20d8440b6d9bf0293be225888c78",
+  "notes": "«Pausar control» ahora suspende límites y horarios (deja el teléfono libre). El bloqueo total sigue siendo «Bloquear teléfono»."
 }

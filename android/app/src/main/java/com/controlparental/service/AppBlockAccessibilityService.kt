@@ -241,7 +241,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
 
     private fun blockReason(pkg: String): String? {
-        if (Prefs.paused) return "El teléfono está en pausa"
+        // "Pausar" en el panel = control suspendido: no limites ni horarios.
+        // El bloqueo total es otro boton distinto.
+        if (Prefs.paused) return null
 
         if (isBedtimeNow()) return "Es hora de descansar"
 
