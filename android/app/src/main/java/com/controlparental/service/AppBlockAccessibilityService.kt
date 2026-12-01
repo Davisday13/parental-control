@@ -1,10 +1,15 @@
 package com.controlparental.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.controlparental.data.Prefs
 import com.controlparental.ui.LockScreen
 import java.util.Calendar
@@ -35,9 +40,25 @@ class AppBlockAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** El panel cambio algo: aplicarlo ya, sin esperar a la proxima ventana. */
+    private val configReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            evaluate(foregroundPackage)
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         Prefs.accessibilitySeen = true
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                configReceiver,
+                IntentFilter(SyncWorker.ACTION_CONFIG_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (_: Exception) {
+        }
         SyncWorker.enqueuePeriodic(this)
         SyncWorker.enqueueNow(this)
         toast("Bloqueo parental activo")
@@ -324,6 +345,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(configReceiver)
+        } catch (_: Exception) {
+        }
         handler.removeCallbacks(ticker)
         super.onDestroy()
     }

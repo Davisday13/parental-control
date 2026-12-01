@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "1.3.4",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.4/controlparental-v1.3.4.apk",
-  "sha256": "1dd00cb26f5bbc75395f1ada68071ed8bea948fa1e76ec0f839c2a8952d3f556",
-  "notes": "La pantalla «Teléfono bloqueado» se cierra sola en cuanto el panel manda desbloquear. Mientras está bloqueada, el teléfono comprueba el estado cada segundo y sincroniza cada 30 segundos."
+  "versionCode": 12,
+  "versionName": "1.3.5",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.5/controlparental-v1.3.5.apk",
+  "sha256": "88eb0e69f02fd88d2199b5d66d2bc3cd97e0c7d33f534cbe076e98aafa9dbebc",
+  "notes": "Bloquear y desbloquear desde el panel llega en segundos: el teléfono consulta el estado cada 15 segundos con la pantalla encendida y aplica el cambio al instante, sin esperar a la sincronización de 6 minutos."
 }

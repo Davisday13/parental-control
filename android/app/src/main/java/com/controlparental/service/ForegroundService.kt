@@ -12,13 +12,20 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.controlparental.R
 import com.controlparental.data.Prefs
+import com.controlparental.data.SupabaseClient
 import com.controlparental.ui.MainActivity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Notificacion permanente y visible: el telefono siempre muestra que el
@@ -33,11 +40,47 @@ class ForegroundService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var tick = 0
 
+    private val poller = Executors.newSingleThreadExecutor()
+    private val polling = AtomicBoolean(false)
+
+    /**
+     * Consulta ligera del panel: descarga solo la configuracion (bloqueo,
+     * pausa, limites, horario) sin subir el uso de apps. Se hace cada 15 s
+     * con la pantalla encendida y cada 2 min con la pantalla apagada, para
+     * que "Bloquear telefono" llegue en segundos y no en minutos.
+     */
+    private fun pollConfig() {
+        if (!Prefs.isConfigured || !Prefs.isPaired) return
+        if (!polling.compareAndSet(false, true)) return
+
+        poller.execute {
+            try {
+                val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                when (val result = SupabaseClient.sync(Prefs.deviceToken, day, emptyList())) {
+                    is SupabaseClient.Result.Ok ->
+                        SyncWorker.applyConfig(this, result.value)
+                    is SupabaseClient.Result.Err -> Unit
+                }
+            } catch (_: Exception) {
+            } finally {
+                polling.set(false)
+            }
+        }
+    }
+
     private val watchdog = object : Runnable {
         override fun run() {
             if (Prefs.isPaired) {
-                // Sync cada ~6 min (3 ticks de 2 min)
-                if (tick % 3 == 0) SyncWorker.enqueueNow(this@ForegroundService)
+                val interactive =
+                    (getSystemService(PowerManager::class.java))?.isInteractive ?: true
+
+                if (interactive) {
+                    pollConfig()
+                    // Subida completa de uso cada ~6 min (24 ticks de 15 s).
+                    if (tick % 24 == 0) SyncWorker.enqueueNow(this@ForegroundService)
+                } else if (tick % 8 == 0) {
+                    pollConfig()
+                }
 
                 val accessibilityOn = isAccessibilityEnabled()
                 val adminOn = isAdminActive()
@@ -48,7 +91,7 @@ class ForegroundService : Service() {
                 }
             }
             tick++
-            handler.postDelayed(this, 2 * 60_000L)
+            handler.postDelayed(this, 15_000L)
         }
     }
 
@@ -78,7 +121,7 @@ class ForegroundService : Service() {
         }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
 
-        handler.postDelayed(watchdog, 2 * 60_000L)
+        handler.post(watchdog)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -91,6 +134,7 @@ class ForegroundService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(watchdog)
+        poller.shutdownNow()
         super.onDestroy()
     }
 

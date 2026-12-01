@@ -1,6 +1,7 @@
 package com.controlparental.service
 
 import android.content.Context
+import android.content.Intent
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -12,6 +13,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.controlparental.data.Prefs
 import com.controlparental.data.SupabaseClient
+import com.controlparental.data.SyncConfig
 import com.controlparental.data.UsageItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,15 +41,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
 
         return when (val result = SupabaseClient.sync(Prefs.deviceToken, day, items)) {
             is SupabaseClient.Result.Ok -> {
-                val cfg = result.value
-                if (!cfg.deviceId.isNullOrBlank()) Prefs.deviceId = cfg.deviceId
-                if (!cfg.name.isNullOrBlank()) Prefs.deviceName = cfg.name
-                Prefs.paused = cfg.paused
-                Prefs.locked = cfg.locked
-                Prefs.lockMessage = cfg.lockMessage ?: ""
-                Prefs.setLimits(cfg.limits)
-                Prefs.setBedtimes(cfg.bedtimes)
-                Prefs.lastSync = System.currentTimeMillis()
+                applyConfig(applicationContext, result.value)
                 Result.success()
             }
             is SupabaseClient.Result.Err -> Result.retry()
@@ -55,8 +49,33 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
     }
 
     companion object {
+        const val ACTION_CONFIG_CHANGED = "com.controlparental.CONFIG_CHANGED"
+
         private const val PERIODIC = "sync_usage_periodic"
         private const val IMMEDIATE = "sync_usage_now"
+
+        /**
+         * Guarda la configuracion que llega del panel y avisa al servicio de
+         * accesibilidad para que aplique el cambio al instante (bloqueo,
+         * limites, horario) sin esperar al siguiente cambio de ventana.
+         */
+        fun applyConfig(context: Context, cfg: SyncConfig) {
+            if (!cfg.deviceId.isNullOrBlank()) Prefs.deviceId = cfg.deviceId
+            if (!cfg.name.isNullOrBlank()) Prefs.deviceName = cfg.name
+            Prefs.paused = cfg.paused
+            Prefs.locked = cfg.locked
+            Prefs.lockMessage = cfg.lockMessage ?: ""
+            Prefs.setLimits(cfg.limits)
+            Prefs.setBedtimes(cfg.bedtimes)
+            Prefs.lastSync = System.currentTimeMillis()
+
+            try {
+                context.sendBroadcast(
+                    Intent(ACTION_CONFIG_CHANGED).setPackage(context.packageName)
+                )
+            } catch (_: Exception) {
+            }
+        }
 
         fun enqueuePeriodic(context: Context) {
             val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
