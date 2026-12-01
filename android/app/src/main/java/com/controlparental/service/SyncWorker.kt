@@ -25,7 +25,12 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
     override fun doWork(): Result {
         if (!Prefs.isConfigured || !Prefs.isPaired) return Result.success()
 
-        val usage = UsageTracker.usageToday(applicationContext)
+        // Lo que cuenta la propia app manda cuando es mayor: las estadisticas
+        // de Android se actualizan con retraso mientras la app sigue abierta.
+        val usage = LinkedHashMap(UsageTracker.usageToday(applicationContext))
+        for ((pkg, seconds) in UsageClock.all(applicationContext)) {
+            if (seconds > (usage[pkg] ?: 0L)) usage[pkg] = seconds
+        }
         val labels = UsageTracker.installedApps(applicationContext)
         val packages = (usage.keys + labels.keys).toSortedSet()
         val items = packages.map { pkg ->

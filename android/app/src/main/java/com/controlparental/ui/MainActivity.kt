@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +28,7 @@ import com.controlparental.data.UpdateChecker
 import com.controlparental.receiver.ParentalDeviceAdminReceiver
 import com.controlparental.service.ForegroundService
 import com.controlparental.service.SyncWorker
+import com.controlparental.service.UsageClock
 import com.controlparental.service.UsageTracker
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
@@ -285,7 +287,11 @@ class MainActivity : AppCompatActivity() {
                 parts.add("Aún sin sincronizar")
             }
             if (!UsageTracker.hasUsageAccess(this)) {
-                parts.add("⚠ Falta permiso de uso de apps")
+                parts.add("⚠ Falta permiso de uso de apps (opcional: mejora las estadísticas)")
+            }
+            val activeLimits = Prefs.limits().size
+            if (activeLimits > 0) {
+                parts.add("⏱ Límites activos: $activeLimits app(s)")
             }
             if (!isAccessibilityEnabled()) {
                 parts.add("⚠ Falta activar el bloqueo por accesibilidad")
@@ -316,28 +322,74 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderUsage() {
         usageContainer.removeAllViews()
-        val usage = UsageTracker.usageToday(this)
-            .entries
+
+        val usage = LinkedHashMap(UsageTracker.usageToday(this))
+        for ((pkg, seconds) in UsageClock.all(this)) {
+            if (seconds > (usage[pkg] ?: 0L)) usage[pkg] = seconds
+        }
+
+        // 1) Apps con limite: lo primero, para ver de un vistazo cuanto queda.
+        val limits = Prefs.limits()
+        if (limits.isNotEmpty()) {
+            addSectionTitle("Límites de hoy")
+            for (pkg in limits.keys.sortedBy { UsageTracker.labelFor(this, it).lowercase(Locale.ROOT) }) {
+                val minutes = limits[pkg] ?: continue
+                val usedSeconds = usage[pkg] ?: 0L
+                val usedMinutes = usedSeconds / 60
+                val left = (minutes - usedMinutes).coerceAtLeast(0)
+                val blocked = usedSeconds >= minutes * 60L
+                val label = UsageTracker.labelFor(this, pkg)
+
+                val tv = TextView(this)
+                tv.text = if (blocked) {
+                    "$label — $usedMinutes de $minutes min · bloqueada"
+                } else {
+                    "$label — $usedMinutes de $minutes min · faltan $left min"
+                }
+                tv.setTextColor(
+                    ContextCompat.getColor(this, if (blocked) R.color.danger else R.color.text_primary)
+                )
+                tv.textSize = 14f
+                tv.setPadding(0, 8, 0, 8)
+                usageContainer.addView(tv)
+            }
+        }
+
+        // 2) El resto, de mas a menos uso.
+        val top = usage.entries
+            .filter { it.key !in limits }
             .sortedByDescending { it.value }
             .take(8)
 
-        if (usage.isEmpty()) {
-            val tv = TextView(this)
-            tv.text = "Sin datos todavía. Activa el acceso al uso de apps."
-            tv.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-            usageContainer.addView(tv)
-            return
+        if (top.isNotEmpty()) {
+            addSectionTitle("Lo más usado hoy")
+            for ((pkg, seconds) in top) {
+                val label = UsageTracker.labelFor(this, pkg)
+                val tv = TextView(this)
+                tv.text = "$label — ${formatDuration(seconds)}"
+                tv.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+                tv.textSize = 14f
+                tv.setPadding(0, 8, 0, 8)
+                usageContainer.addView(tv)
+            }
         }
 
-        for ((pkg, seconds) in usage) {
-            val label = UsageTracker.labelFor(this, pkg)
+        if (limits.isEmpty() && top.isEmpty()) {
             val tv = TextView(this)
-            tv.text = "$label — ${formatDuration(seconds)}"
-            tv.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
-            tv.textSize = 14f
-            tv.setPadding(0, 8, 0, 8)
+            tv.text = "Sin datos todavía. Pide al panel que ponga un límite y usa la app un rato."
+            tv.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
             usageContainer.addView(tv)
         }
+    }
+
+    private fun addSectionTitle(text: String) {
+        val tv = TextView(this)
+        tv.text = text
+        tv.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+        tv.textSize = 12f
+        tv.setTypeface(null, Typeface.BOLD)
+        tv.setPadding(0, 14, 0, 4)
+        usageContainer.addView(tv)
     }
 
     private fun formatDuration(seconds: Long): String {

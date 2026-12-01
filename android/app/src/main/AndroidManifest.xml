@@ -40,6 +40,13 @@
             android:exported="false"
             android:launchMode="singleInstance" />
 
+        <activity
+            android:name=".ui.TimeUpActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true" />
+
         <service
             android:name=".service.AppBlockAccessibilityService"
             android:exported="true"

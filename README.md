@@ -271,6 +271,11 @@ el PC y en cualquier teléfono.
 - **Apps y límites de tiempo**: lista de todas las apps detectadas en el teléfono.
   Escribe los minutos diarios y pulsa **Guardar**; deja el campo vacío para quitar el
   límite. Las apps bloqueadas hoy se marcan en rojo.
+  En cuanto se agota el límite, la app se cierra y sale una pantalla que lo explica:
+  *“Se acabó el tiempo de X”*. El teléfono comprueba cada 5 segundos mientras la app
+  abierta tiene límite, así que no hace falta esperar a que se cierre.
+  El tiempo lo cuenta la propia app, no las estadísticas de Android (que se actualizan
+  con retraso y podían dejar el límite sin efecto).
 - **Actividad de apps**: avisa cuando se instala una app nueva o se actualiza una
   existente en el teléfono.
 - **Horario de descanso**: por ejemplo 21:00–07:00 de lunes a viernes.
@@ -284,6 +289,18 @@ el PC y en cualquier teléfono.
 Los cambios llegan al teléfono en la siguiente sincronización (máximo ~15 minutos;
 el servicio en primer plano adelanta una cada ~6 minutos). Para aplicarlo al instante,
 pulsa **Sincronizar ahora** en la app del teléfono.
+
+### Si un límite no se cumple
+
+1. Abre la app en el teléfono y mira el estado: debe decir **Límites activos: N app(s)**
+   y, debajo, *“app — X de Y min · faltan Z min”*.
+2. Si dice **⚠ Falta activar el bloqueo por accesibilidad**, ese es el problema: sin
+   accesibilidad no se puede cerrar ninguna app. Vuelve a activarla.
+3. Si no aparece el límite, pulsa **Sincronizar ahora** en la app o revisa que el panel
+   lo guardó (el aviso *“Límite guardado”*).
+4. Si pone **El padre puso el teléfono en pausa**, quita la pausa en el panel.
+5. Después de cada actualización hay que volver a activar la accesibilidad (Android la
+   apaga sola), porque si no los límites dejan de aplicarse.
 
 ---
 

@@ -142,6 +142,9 @@ object Prefs {
         return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
+    /** Acceso al archivo de preferencias (lo usa el contador propio de uso). */
+    internal fun store(): SharedPreferences = sp
+
     val isConfigured: Boolean
         get() = supabaseUrl.startsWith("http") &&
             !supabaseUrl.contains("TU-PROYECTO") &&

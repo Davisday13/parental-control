@@ -12,7 +12,7 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.controlparental.data.Prefs
 import com.controlparental.ui.LockScreen
-import java.util.Calendar
+import com.controlparental.ui.TimeUpActivity
 import java.util.Locale
 
 /**
@@ -30,14 +30,22 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedAt = 0L
     private var lastGuardAt = 0L
     private var lastLockShownAt = 0L
-    private val usageCache = mutableMapOf<String, Pair<Long, Long>>()
 
-    /** Revisa cada 15 s aunque el nino no cambie de ventana. */
+    /**
+     * Revisa aunque el nino no cambie de ventana. Cada 5 s si la app abierta
+     * tiene limite, para cortar en cuanto se agota el tiempo; cada 20 s si no.
+     */
     private val ticker = object : Runnable {
         override fun run() {
+            UsageClock.tick()
             evaluate(foregroundPackage)
-            handler.postDelayed(this, 15_000)
+            handler.postDelayed(this, tickDelay())
         }
+    }
+
+    private fun tickDelay(): Long {
+        val limited = AppRules.limitMinutes(foregroundPackage) > 0
+        return if (limited || AppRules.isBedtimeNow()) 5_000 else 20_000
     }
 
     /** El panel cambio algo: aplicarlo ya, sin esperar a la proxima ventana. */
@@ -50,6 +58,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         Prefs.accessibilitySeen = true
+        UsageClock.init(this)
         try {
             ContextCompat.registerReceiver(
                 this,
@@ -62,7 +71,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         SyncWorker.enqueuePeriodic(this)
         SyncWorker.enqueueNow(this)
         toast("Bloqueo parental activo")
-        handler.postDelayed(ticker, 15_000)
+        handler.postDelayed(ticker, 2_000)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -70,6 +79,9 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isBlank()) return
+
+        // Suma el tiempo de la app anterior y empieza a contar la nueva.
+        UsageClock.tick(pkg)
 
         val cls = event.className?.toString().orEmpty()
         val text = event.text?.joinToString(" ")?.lowercase(Locale.ROOT).orEmpty()
@@ -269,73 +281,19 @@ class AppBlockAccessibilityService : AccessibilityService() {
             }
         }
 
-        val reason = blockReason(pkg) ?: return
+        val reason = AppRules.blockReason(this, pkg) ?: return
 
         val now = System.currentTimeMillis()
-        if (pkg == lastBlockedPackage && now - lastBlockedAt < 4000) return
+        if (pkg == lastBlockedPackage && now - lastBlockedAt < 1500) return
         lastBlockedPackage = pkg
         lastBlockedAt = now
 
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        // Pantalla completa explicando por que no puede seguir. Si Android no
+        // deja abrirla, al menos se vuelve al inicio.
+        if (!TimeUpActivity.show(this, pkg, reason)) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
         toast(reason)
-    }
-
-    private fun blockReason(pkg: String): String? {
-        // "Pausar" en el panel = control suspendido: no limites ni horarios.
-        // El bloqueo total es otro boton distinto.
-        if (Prefs.paused) return null
-
-        if (isBedtimeNow()) return "Es hora de descansar"
-
-        val limit = Prefs.limits()[pkg] ?: return null
-        if (limit <= 0) return null
-
-        if (usageSeconds(pkg) >= limit * 60L) {
-            val label = UsageTracker.labelFor(this, pkg)
-            return "Se acabó el tiempo de $label por hoy"
-        }
-        return null
-    }
-
-    private fun usageSeconds(pkg: String): Long {
-        val now = System.currentTimeMillis()
-        val cached = usageCache[pkg]
-        if (cached != null && now - cached.first < 10_000) return cached.second
-        val value = UsageTracker.usageFor(this, pkg)
-        usageCache[pkg] = now to value
-        return value
-    }
-
-    private fun isBedtimeNow(): Boolean {
-        val now = Calendar.getInstance()
-        val dayOfWeek = now.get(Calendar.DAY_OF_WEEK) - 1 // 0 = domingo
-        val minutesNow = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-
-        for (bedtime in Prefs.bedtimes()) {
-            if (!bedtime.enabled) continue
-            if (dayOfWeek !in bedtime.days) continue
-
-            val start = parseMinutes(bedtime.start) ?: continue
-            val end = parseMinutes(bedtime.end) ?: continue
-            if (start == end) continue
-
-            if (start < end) {
-                if (minutesNow in start until end) return true
-            } else {
-                // cruza la medianoche, ej. 21:00 -> 07:00
-                if (minutesNow >= start || minutesNow < end) return true
-            }
-        }
-        return false
-    }
-
-    private fun parseMinutes(hhmm: String): Int? {
-        val parts = hhmm.split(":")
-        if (parts.size < 2) return null
-        val hours = parts[0].trim().toIntOrNull() ?: return null
-        val minutes = parts[1].trim().toIntOrNull() ?: return null
-        if (hours !in 0..23 || minutes !in 0..59) return null
-        return hours * 60 + minutes
     }
 
     private fun toast(message: String) {

@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "1.3.5",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.5/controlparental-v1.3.5.apk",
-  "sha256": "88eb0e69f02fd88d2199b5d66d2bc3cd97e0c7d33f534cbe076e98aafa9dbebc",
-  "notes": "Bloquear y desbloquear desde el panel llega en segundos: el teléfono consulta el estado cada 15 segundos con la pantalla encendida y aplica el cambio al instante, sin esperar a la sincronización de 6 minutos."
+  "versionCode": 13,
+  "versionName": "1.4.0",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.4.0/controlparental-v1.4.0.apk",
+  "sha256": "668bbe5f2338eff58152dc3bcf9b021ff1f3e1067fab7de83b5942ecf814fbb9",
+  "notes": "Los limites de tiempo ahora si se cumplen: la app cuenta el tiempo de uso por su cuenta (antes dependia de las estadisticas de Android, que se actualizan con retraso) y corta en cuanto se agota, con una pantalla que explica que se acabo el tiempo. Ademas, la pantalla principal muestra los limites activos con los minutos usados y los que faltan."
 }
