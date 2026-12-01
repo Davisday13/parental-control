@@ -3,6 +3,8 @@ package com.controlparental.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
@@ -13,6 +15,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.controlparental.R
 import com.controlparental.data.Prefs
+import com.controlparental.service.SyncWorker
 import java.lang.ref.WeakReference
 import java.util.Locale
 
@@ -23,11 +26,31 @@ import java.util.Locale
  */
 class BlockActivity : AppCompatActivity() {
 
+    private val handler = Handler(Looper.getMainLooper())
+    private var ticks = 0
+
+    /**
+     * La pantalla se cierra sola en cuanto el panel manda "desbloquear".
+     * Si el telefono sigue bloqueado, pide una sincronizacion cada 30 s para
+     * enterarse del cambio aunque el padre no toque nada en el telefono.
+     */
+    private val watcher = object : Runnable {
+        override fun run() {
+            if (!Prefs.locked || Prefs.inLockGrace) {
+                finish()
+                return
+            }
+            ticks++
+            if (ticks % 30 == 0) SyncWorker.enqueueNow(this@BlockActivity)
+            handler.postDelayed(this, 1000)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
 
-        if (!Prefs.locked) {
+        if (!Prefs.locked || Prefs.inLockGrace) {
             finish()
             return
         }
@@ -49,15 +72,19 @@ class BlockActivity : AppCompatActivity() {
         findViewById<Button>(R.id.unlockPinButton).setOnClickListener {
             askPin()
         }
+
+        handler.post(watcher)
+        SyncWorker.enqueueNow(this)
     }
 
     override fun onResume() {
         super.onResume()
         LockScreen.attach(this)
-        if (!Prefs.locked) finish()
+        if (!Prefs.locked || Prefs.inLockGrace) finish()
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(watcher)
         LockScreen.detach(this)
         super.onDestroy()
     }

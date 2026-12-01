@@ -223,6 +223,11 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
     private fun evaluate(pkg: String) {
         if (pkg.isBlank()) return
+
+        // Si el panel ya desbloqueo, cerramos la pantalla de bloqueo aunque
+        // el evento venga de nuestra propia app o del sistema.
+        if (!Prefs.locked) LockScreen.hide()
+
         if (pkg == packageName) return          // deja usar esta app
         if (pkg == "com.android.systemui") return
 

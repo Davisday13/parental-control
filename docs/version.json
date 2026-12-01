@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "1.3.3",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.3/controlparental-v1.3.3.apk",
-  "sha256": "28b0bde9f707932770f284e1716b446ee41eceb790964dd0e19bfe633d66651a",
-  "notes": "Al escribir el PIN desde la app se abre un paso de 5 minutos para conceder Acceso al uso de apps, Accesibilidad, batería e instalar apps sin que el guardián te expulse. Info de la app y Desinstalar siguen bloqueados."
+  "versionCode": 11,
+  "versionName": "1.3.4",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.3.4/controlparental-v1.3.4.apk",
+  "sha256": "1dd00cb26f5bbc75395f1ada68071ed8bea948fa1e76ec0f839c2a8952d3f556",
+  "notes": "La pantalla «Teléfono bloqueado» se cierra sola en cuanto el panel manda desbloquear. Mientras está bloqueada, el teléfono comprueba el estado cada segundo y sincroniza cada 30 segundos."
 }
