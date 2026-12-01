@@ -81,6 +81,28 @@ pruebas. Si lo dejas activo, el padre tendrá que confirmar el correo antes de e
 > **Authentication > Providers > Email > Allow new users to sign up**.
 > Así nadie más puede registrarse desde el panel. Para crear otros administradores,
 > usa **Authentication > Users > Add user** (solo tú, desde tu cuenta de Supabase).
+> Ojo: desactivar el registro **no** borra las cuentas que ya existan; si ves una
+> que no es tuya, bórrala en **Authentication > Users**.
+
+### Si olvidaste el correo o la contraseña
+
+**El correo:** en Supabase, **Authentication > Users** muestra la lista completa.
+El tuyo es el que tiene fecha en *Last sign in*.
+
+**La contraseña**, dos caminos:
+
+1. **Desde el panel** (si el correo funciona): abre
+   <https://davisday13.github.io/parental-control/>, escribe tu correo y pulsa
+   **¿Olvidaste tu contraseña?**. Llega un correo con un enlace para poner una nueva.
+   Para que ese enlace vuelva al panel, en Supabase pon
+   **Authentication > URL Configuration > Site URL** =
+   `https://davisday13.github.io/parental-control/`
+   y añade la misma dirección en **Redirect URLs**.
+   El correo gratuito de Supabase tiene límite de 2 envíos por hora y a veces cae en spam.
+
+2. **Desde SQL** (no depende del correo, siempre funciona): abre
+   **SQL Editor > New query**, pega [`supabase/reset-password.sql`](supabase/reset-password.sql),
+   cambia el correo y la clave nueva, y pulsa **Run**.
 
 ---
 
