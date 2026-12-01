@@ -223,6 +223,21 @@ Para publicar una versión nueva:
 
 ---
 
+## App del padre en el teléfono
+
+El panel ya funciona **desde cualquier lugar** con internet. Puedes instalarlo como
+app para tenerlo con icono y a pantalla completa, sin pasar por una tienda:
+
+1. Abre <https://davisday13.github.io/parental-control/> en el teléfono.
+2. **Android/Chrome**: menú ⋮ → **Instalar app** (o *Añadir a pantalla de inicio*).
+   **iPhone/Safari**: botón **Compartir** → **Añadir a pantalla de inicio**.
+3. Entra con tu correo y contraseña.
+
+Queda un icono **Control Parental** y se abre como una app normal. Sirve igual en
+el PC y en cualquier teléfono.
+
+---
+
 ## Uso diario
 
 - **Uso de hoy**: tiempo por app.

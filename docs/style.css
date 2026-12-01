@@ -281,3 +281,22 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   .app-limit { grid-area: limit; justify-self: end; }
 }
 
+/* Boton "Instalar app" (PWA) */
+.install-btn {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .65);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.install-btn:hover { background: rgba(255, 255, 255, .16); }
+
+/* En iPhone instalada, deja sitio a la barra de estado */
+@supports (padding: env(safe-area-inset-top)) {
+  .topbar { padding-top: calc(14px + env(safe-area-inset-top)); }
+}
+
+
+

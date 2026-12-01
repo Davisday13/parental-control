@@ -4,7 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Control Parental</title>
-  <link rel="icon" href="data:," />
+  <meta name="theme-color" content="#1e6f5c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Control Parental" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -13,7 +20,10 @@
 <body>
   <header class="topbar">
     <div class="brand">Control Parental</div>
-    <div class="session" id="sessionInfo"></div>
+    <div class="session">
+      <button id="installAppBtn" class="install-btn hidden" type="button">Instalar app</button>
+      <span id="sessionInfo"></span>
+    </div>
   </header>
 
   <main>
@@ -134,5 +144,50 @@
   </main>
 
   <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // App instalable (PWA): icono en el telefono y apertura a pantalla completa.
+    (function () {
+      var btn = document.getElementById("installAppBtn");
+      var deferredPrompt = null;
+      var standalone = window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+
+      if (btn && !standalone) btn.classList.remove("hidden");
+
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        deferredPrompt = event;
+        if (btn) btn.classList.remove("hidden");
+      });
+
+      if (btn) {
+        btn.addEventListener("click", async function () {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            try { await deferredPrompt.userChoice; } catch (_) {}
+            deferredPrompt = null;
+            btn.classList.add("hidden");
+            return;
+          }
+          alert(
+            "Para instalarla como app:\n\n" +
+            "• Android (Chrome): menú ⋮ → «Instalar app» o «Añadir a pantalla de inicio».\n" +
+            "• iPhone (Safari): botón Compartir → «Añadir a pantalla de inicio»."
+          );
+        });
+      }
+
+      window.addEventListener("appinstalled", function () {
+        if (btn) btn.classList.add("hidden");
+      });
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("sw.js").catch(function () {});
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
