@@ -65,6 +65,7 @@ input, select, button {
   border: 1px solid var(--border);
   background: #fff;
   color: var(--text);
+  max-width: 100%;
 }
 
 input:focus, select:focus { outline: 2px solid var(--brand); border-color: transparent; }
@@ -241,7 +242,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   display: flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
 
 .app-limit input {
@@ -267,18 +268,51 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .badge.blocked { background: #fbe9e7; color: var(--danger); }
 .badge.new { background: #e3f2fd; color: #0d47a1; }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
+  main { padding: 12px; }
+  .card { padding: 14px; border-radius: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 17px; }
+  .auth { margin: 16px auto; }
+
+  .topbar { padding: 12px 14px; gap: 8px 12px; }
+  .brand { font-size: 16px; }
+  .session { font-size: 13px; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .install-btn { white-space: nowrap; }
+
+  /* Botones del telefono en cuadricula 2 x 2 */
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .actions button { width: 100%; padding: 10px 8px; font-size: 13px; }
+
+  /* Fila de app: avatar + nombre arriba; limite debajo, a todo el ancho */
   .app-row {
-    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-columns: 34px minmax(0, 1fr) auto;
     grid-template-areas:
-      "avatar info"
-      "usage  limit";
+      "avatar info usage"
+      "limit  limit limit";
     row-gap: 8px;
   }
-  .app-avatar { grid-area: avatar; width: 34px; height: 34px; }
+  .app-avatar { grid-area: avatar; width: 34px; height: 34px; font-size: 15px; }
   .app-info { grid-area: info; }
-  .app-usage { grid-area: usage; }
-  .app-limit { grid-area: limit; justify-self: end; }
+  .app-usage { grid-area: usage; justify-self: end; }
+  .app-limit { grid-area: limit; }
+  .app-limit input { flex: 1 1 auto; width: auto; min-width: 0; }
+  .app-limit button { flex: none; }
+
+  /* Horario: campos uno debajo de otro */
+  #bedtimeForm .row { flex-direction: column; align-items: stretch; gap: 8px; }
+  #bedtimeForm .row > input { width: 100%; }
+  #bedtimeForm label.inline { justify-content: space-between; }
+  #bedtimeForm label.inline input { flex: 1; min-width: 0; }
+  #bedtimeForm > button { width: 100%; }
+  .days label { flex: 1 1 auto; justify-content: center; }
+
+  .list li { flex-wrap: wrap; }
+  .list li > span { min-width: 0; overflow-wrap: anywhere; }
 }
 
 /* Boton "Instalar app" (PWA) */
@@ -290,8 +324,15 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   padding: 6px 12px;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .install-btn:hover { background: rgba(255, 255, 255, .16); }
+
+/* En el telefono el correo estorba: se oculta y queda "Salir" */
+@media (max-width: 430px) {
+  .session-email { display: none; }
+  .session { justify-content: flex-end; }
+}
 
 /* En iPhone instalada, deja sitio a la barra de estado */
 @supports (padding: env(safe-area-inset-top)) {
@@ -312,6 +353,8 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .modal.hidden { display: none; }
 .modal-card { width: 100%; max-width: 420px; }
 .modal-card label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.modal-card input { width: 100%; }
+.modal-card .row { justify-content: flex-end; gap: 8px; }
 
 
 

@@ -61,11 +61,8 @@ Telefono del hijo (Android)              Supabase (gratis)            Panel del 
    - **anon public key**
 
 > Si el proyecto ya existía antes de la v1.2, ejecuta **una vez**
-> [`supabase/updates.sql`](supabase/updates.sql). Activa el historial de apps
-> instaladas/actualizadas y la versión de cada app. El panel sigue funcionando
-> aunque no lo ejecutes; solo no verás la tarjeta *Actividad de apps*.
->
-> Para el botón **Bloquear teléfono** ejecuta **una vez**
+> [`supabase/updates.sql`](supabase/updates.sql). Guarda la versión instalada de
+> cada app. Para el botón **Bloquear teléfono** ejecuta **una vez**
 > [`supabase/lock.sql`](supabase/lock.sql). Ese script ya incluye lo de
 > `updates.sql`, así que también sirve si no lo habías ejecutado.
 
@@ -276,8 +273,6 @@ el PC y en cualquier teléfono.
   abierta tiene límite, así que no hace falta esperar a que se cierre.
   El tiempo lo cuenta la propia app, no las estadísticas de Android (que se actualizan
   con retraso y podían dejar el límite sin efecto).
-- **Actividad de apps**: avisa cuando se instala una app nueva o se actualiza una
-  existente en el teléfono.
 - **Horario de descanso**: por ejemplo 21:00–07:00 de lunes a viernes.
 - **Bloquear teléfono**: muestra una pantalla de advertencia a pantalla completa y
   no deja abrir ninguna app. Solo quedan disponibles las llamadas, las emergencias,
@@ -341,7 +336,7 @@ parental/
 │   ├── schema.sql              # tablas, RLS y funciones RPC
 │   ├── functions.sql           # solo funciones (reparacion)
 │   ├── grants.sql              # permisos del panel
-│   ├── updates.sql             # historial de apps instaladas/actualizadas
+│   ├── updates.sql             # version de cada app y eventos de instalacion
 │   └── lock.sql                # bloqueo total del telefono desde el panel
 ├── docs/                       # panel web (GitHub Pages)
 │   ├── index.html
