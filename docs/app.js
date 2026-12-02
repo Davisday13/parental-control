@@ -41,7 +41,9 @@
   }
 
   function formatDuration(seconds) {
-    const min = Math.floor((seconds || 0) / 60);
+    const total = Math.max(0, Math.round(seconds || 0));
+    if (total < 60) return `${total} s`;
+    const min = Math.floor(total / 60);
     if (min < 60) return `${min} min`;
     return `${Math.floor(min / 60)} h ${min % 60} min`;
   }
