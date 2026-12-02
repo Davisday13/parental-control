@@ -50,9 +50,17 @@ object AppRules {
         for ((pkg, seconds) in UsageClock.all(context)) {
             if (seconds > (usage[pkg] ?: 0L)) usage[pkg] = seconds
         }
+        // Solo apps que el nino puede abrir: fuera lanzador, instalador,
+        // servicios del sistema y la propia app.
+        val launchable = UsageTracker.launchablePackages(context)
         var total = 0L
         for ((pkg, seconds) in usage) {
-            if (UsageTracker.isCounted(context, pkg)) total += seconds
+            val counts = if (launchable.isEmpty()) {
+                UsageTracker.isCounted(context, pkg)
+            } else {
+                pkg in launchable && UsageTracker.isCounted(context, pkg)
+            }
+            if (counts) total += seconds
         }
 
         totalCached = total

@@ -13,6 +13,9 @@ object UsageTracker {
 
     data class InstalledApp(val label: String, val version: String?)
 
+    private var launchable: Set<String> = emptySet()
+    private var launchableAt = 0L
+
     private val ignored = setOf(
         "com.android.systemui",
         "com.android.settings",
@@ -118,6 +121,37 @@ object UsageTracker {
             !p.endsWith(".home") &&
             !p.contains("systemui") &&
             !p.endsWith(".settings")
+    }
+
+    /**
+     * Apps que el nino puede abrir desde el lanzador. Solo esas cuentan como
+     * tiempo de pantalla: asi no suman el dock de navegacion, el instalador
+     * de paquetes, los servicios de Google ni otros componentes del sistema.
+     * Se guarda unos minutos en memoria para no consultar el sistema cada vez.
+     */
+    fun launchablePackages(context: Context): Set<String> {
+        val now = System.currentTimeMillis()
+        if (launchable.isNotEmpty() && now - launchableAt < 2 * 60_000) return launchable
+
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities = try {
+            context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        val set = LinkedHashSet<String>()
+        for (info in activities) {
+            val pkg = info.activityInfo?.packageName ?: continue
+            if (pkg in ignored || pkg == context.packageName) continue
+            set.add(pkg)
+        }
+
+        if (set.isNotEmpty()) {
+            launchable = set
+            launchableAt = now
+        }
+        return set
     }
 
     fun hasUsageAccess(context: Context): Boolean {

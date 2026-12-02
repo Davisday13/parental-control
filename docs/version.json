@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.5.1",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.5.1/controlparental-v1.5.1.apk",
-  "sha256": "09eb34a609bf49b1aab721699b847376cf13e6de4a6be63c3a39ee799dd71157",
-  "notes": "Arreglo importante del limite total del telefono: el contador propio de uso se reiniciaba cada pocos segundos, asi que el tiempo nunca llegaba al limite y las apps seguian funcionando. Ahora el tiempo se acumula bien y el telefono se bloquea al llegar al limite total (y tambien se cumplen los limites por app). El total que muestra el panel ahora cuenta igual que el telefono: sin lanzador, Ajustes ni esta app."
+  "versionCode": 16,
+  "versionName": "1.5.2",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.5.2/controlparental-v1.5.2.apk",
+  "sha256": "1f5f8ff94f3b2f44f8302106f86406da41c52a37a898a53d5fac629a7ff5247e",
+  "notes": "El tiempo total del telefono ahora cuenta solo las apps que el nino puede abrir. Ya no suman el dock de navegacion, el instalador de paquetes, los servicios de Google ni otros componentes del sistema: las 2 horas son de uso real. El panel tambien deja de mostrar esas entradas. Si sigues viendo el dock o el instalador, recarga el panel (o cierra y vuelve a abrir la app del panel)."
 }

@@ -32,7 +32,10 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
             if (seconds > (usage[pkg] ?: 0L)) usage[pkg] = seconds
         }
         val labels = UsageTracker.installedApps(applicationContext)
-        val packages = (usage.keys + labels.keys).toSortedSet()
+        // Subimos solo apps que el nino puede abrir. Asi el panel no muestra
+        // ni suma dock de navegacion, instalador de paquetes, servicios de
+        // Google y otros componentes que no son uso real del telefono.
+        val packages = labels.keys.toSortedSet()
         val items = packages.map { pkg ->
             val info = labels[pkg]
             UsageItem(
