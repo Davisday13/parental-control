@@ -17,6 +17,7 @@
   let data = { usage: [], limits: [], bedtimes: [], apps: [] };
   let authMode = "signin";
   let loadedOnce = false;
+  let appFilter = "all";
 
   /* ---------- utilidades ---------- */
 
@@ -117,10 +118,20 @@
 
     $("appSearch").addEventListener("input", renderApps);
 
+    $("appFilter").addEventListener("click", (e) => {
+      const chip = e.target.closest("button[data-filter]");
+      if (!chip) return;
+      appFilter = chip.dataset.filter;
+      $("appFilter").querySelectorAll("button").forEach((b) => {
+        b.classList.toggle("active", b === chip);
+      });
+      renderApps();
+    });
+
     $("appList").addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-save]");
       if (!btn) return;
-      const row = btn.closest(".app-row");
+      const row = btn.closest(".app-card");
       const input = row.querySelector("input[data-limit]");
       const minutes = parseInt(input.value, 10);
       saveLimitFor(row.dataset.pkg, isNaN(minutes) ? 0 : minutes);
@@ -131,7 +142,7 @@
       const input = e.target.closest("input[data-limit]");
       if (!input) return;
       e.preventDefault();
-      const row = input.closest(".app-row");
+      const row = input.closest(".app-card");
       const minutes = parseInt(input.value, 10);
       saveLimitFor(row.dataset.pkg, isNaN(minutes) ? 0 : minutes);
     });
@@ -432,36 +443,43 @@
     }
 
     const filter = ($("appSearch").value || "").trim().toLowerCase();
-    const visible = filter
+    let visible = filter
       ? apps.filter((a) =>
           a.label.toLowerCase().includes(filter) ||
           a.package.toLowerCase().includes(filter))
       : apps;
 
+    if (appFilter === "used") visible = visible.filter((a) => a.seconds > 0);
+    if (appFilter === "limited") visible = visible.filter((a) => a.limit > 0);
+
     if (visible.length === 0) {
-      container.innerHTML = `<p class="muted">Ninguna app coincide con la búsqueda.</p>`;
+      container.innerHTML = `<p class="muted">Ninguna app coincide con la búsqueda o el filtro.</p>`;
       return;
     }
 
     container.innerHTML = visible.map((a) => {
       const over = a.limit > 0 && a.seconds >= a.limit * 60;
-      const badge = over ? `<span class="badge blocked">Bloqueada hoy</span>` : "";
-      const limitBadge = a.limit > 0 && !over
-        ? `<span class="badge">${a.limit} min/día</span>`
-        : "";
+      const badge = over
+        ? `<span class="badge blocked">Bloqueada hoy</span>`
+        : (a.limit > 0 ? `<span class="badge">${a.limit} min/día</span>` : "");
       const initial = escapeHtml((a.label || "?").charAt(0).toUpperCase());
       return `
-        <div class="app-row" data-pkg="${escapeHtml(a.package)}">
-          <span class="app-avatar" style="background:${hashColor(a.package)}">${initial}</span>
-          <div class="app-info">
-            <span class="app-name">${escapeHtml(a.label)} ${badge}${limitBadge}</span>
-            <span class="app-pkg">${escapeHtml(a.package)}</span>
+        <div class="app-card${over ? " over" : ""}" data-pkg="${escapeHtml(a.package)}">
+          <div class="app-head">
+            <span class="app-avatar" style="background:${hashColor(a.package)}">${initial}</span>
+            <div class="app-info">
+              <span class="app-name" title="${escapeHtml(a.label)}">${escapeHtml(a.label)}</span>
+              <span class="app-pkg" title="${escapeHtml(a.package)}">${escapeHtml(a.package)}</span>
+            </div>
           </div>
-          <span class="app-usage">${a.seconds > 0 ? formatDuration(a.seconds) : "—"}</span>
+          <div class="app-meta">
+            <span class="app-usage">${a.seconds > 0 ? `${formatDuration(a.seconds)} hoy` : "Sin uso hoy"}</span>
+            ${badge}
+          </div>
           <div class="app-limit">
             <input type="number" data-limit min="0" max="1440" inputmode="numeric"
                    placeholder="sin límite" value="${a.limit > 0 ? a.limit : ""}" />
-            <span class="unit">min</span>
+            <span class="unit">min/día</span>
             <button type="button" class="ghost" data-save>Guardar</button>
           </div>
         </div>`;

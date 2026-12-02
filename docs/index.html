@@ -111,19 +111,6 @@
                 </div>
                 <div id="usageList" class="usage-list"></div>
               </div>
-
-              <div class="card">
-                <div class="row space-between wrap">
-                  <h2>Apps y límites de tiempo</h2>
-                  <span class="muted small" id="appsMeta"></span>
-                </div>
-                <p class="muted small">
-                  Estas son las apps que reporta el teléfono. Escribe los minutos diarios y pulsa
-                  <strong>Guardar</strong>. Si dejas el campo vacío, la app queda sin límite.
-                </p>
-                <input type="search" id="appSearch" class="search" placeholder="Buscar app…" />
-                <div id="appList" class="app-list"></div>
-              </div>
             </div>
 
             <div class="col-side">
@@ -160,7 +147,26 @@
               </div>
             </div>
           </div>
-        </div>
+
+          <div class="card apps-card">
+            <div class="row space-between wrap">
+              <h2>Apps y límites de tiempo</h2>
+              <span class="muted small" id="appsMeta"></span>
+            </div>
+            <p class="muted small">
+              Escribe los minutos diarios de cada app y pulsa <strong>Guardar</strong>.
+              Si dejas el campo vacío, la app queda sin límite.
+            </p>
+            <div class="apps-toolbar">
+              <input type="search" id="appSearch" class="search" placeholder="Buscar app…" />
+              <div class="chips" id="appFilter">
+                <button type="button" class="chip active" data-filter="all">Todas</button>
+                <button type="button" class="chip" data-filter="used">Con uso</button>
+                <button type="button" class="chip" data-filter="limited">Con límite</button>
+              </div>
+            </div>
+            <div id="appList" class="app-grid"></div>
+          </div>
         </div>
       </section>
     </section>

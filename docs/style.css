@@ -98,7 +98,7 @@ button.danger { color: var(--danger); }
 
 .content-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -108,8 +108,14 @@ button.danger { color: var(--danger); }
 /* Las listas largas se desplazan dentro de su tarjeta para que la pagina
    quede compacta en el escritorio. */
 @media (min-width: 1101px) {
-  .usage-list { max-height: 360px; overflow-y: auto; padding-right: 6px; }
-  .app-list { max-height: 560px; overflow-y: auto; padding-right: 6px; }
+  .usage-list { max-height: 460px; overflow-y: auto; padding-right: 6px; }
+  .app-grid { max-height: 620px; overflow-y: auto; padding-right: 6px; }
+  .usage-list::-webkit-scrollbar, .app-grid::-webkit-scrollbar { width: 8px; }
+  .usage-list::-webkit-scrollbar-thumb, .app-grid::-webkit-scrollbar-thumb {
+    background: #cfd8d4;
+    border-radius: 8px;
+  }
+  .usage-list::-webkit-scrollbar-track, .app-grid::-webkit-scrollbar-track { background: transparent; }
 }
 
 @media (max-width: 1100px) {
@@ -211,26 +217,58 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   margin: 10px 0 4px;
 }
 
-.app-list {
-  display: flex;
-  flex-direction: column;
-  margin-top: 8px;
-}
+.apps-card { margin-top: 16px; }
 
-.app-row {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto auto;
+.apps-toolbar {
+  display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.apps-toolbar .search { flex: 1 1 220px; width: auto; margin: 0; }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  background: #fff;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.chip:hover { background: #eef4f1; color: var(--brand-dark); }
+.chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+/* Rejilla de apps: tarjetas compactas en varias columnas, como en AppEspia. */
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  padding: 2px;
 }
 
-.app-row:first-child { border-top: none; }
+.app-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbfdfc;
+  min-width: 0;
+  transition: border-color .15s, box-shadow .15s;
+}
+.app-card:hover { border-color: #cfe3d9; box-shadow: 0 2px 10px rgba(30, 111, 92, .08); }
+.app-card.over { border-color: #f0c9c4; background: #fdf7f6; }
+
+.app-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
 .app-avatar {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -256,28 +294,30 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   text-overflow: ellipsis;
 }
 
+.app-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 20px; }
 .app-usage {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
+.app-meta .badge { margin-left: 0; }
 
 .app-limit {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  margin-top: auto;
 }
 
 .app-limit input {
-  width: 92px;
+  width: 78px;
   padding: 7px 8px;
   font-size: 13px;
+  text-align: center;
 }
 
 .app-limit .unit { font-size: 12px; color: var(--muted); }
-.app-limit button { padding: 7px 10px; font-size: 13px; }
+.app-limit button { padding: 7px 10px; font-size: 13px; margin-left: auto; }
 
 .badge {
   display: inline-block;
@@ -321,20 +361,12 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   }
   .actions button { width: 100%; padding: 10px 8px; font-size: 13px; }
 
-  /* Fila de app: avatar + nombre arriba; limite debajo, a todo el ancho */
-  .app-row {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-    grid-template-areas:
-      "avatar info usage"
-      "limit  limit limit";
-    row-gap: 8px;
-  }
-  .app-avatar { grid-area: avatar; width: 34px; height: 34px; font-size: 15px; }
-  .app-info { grid-area: info; }
-  .app-usage { grid-area: usage; justify-self: end; }
-  .app-limit { grid-area: limit; }
+  /* Rejilla de apps: en el telefono una sola columna, a todo el ancho */
+  .apps-card { margin-top: 12px; }
+  .apps-toolbar .search { flex: 1 1 100%; }
+  .app-grid { grid-template-columns: 1fr; gap: 10px; }
   .app-limit input { flex: 1 1 auto; width: auto; min-width: 0; }
-  .app-limit button { flex: none; }
+  .app-limit button { flex: none; margin-left: 0; }
 
   .phone-limit-row { display: flex; }
   .phone-limit-row input { flex: 1 1 auto; width: auto; min-width: 0; }
