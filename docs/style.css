@@ -36,7 +36,7 @@ body {
 .session { font-size: 14px; display: flex; gap: 12px; align-items: center; }
 .session a { color: #fff; text-decoration: underline; cursor: pointer; }
 
-main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px; }
 
 .card {
   background: var(--card);
@@ -90,7 +90,28 @@ button.ghost:hover { background: #eef4f1; }
 button.danger { color: var(--danger); }
 
 /* Layout */
-.layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+.layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+
+/* En la PC el contenido se reparte en dos columnas en vez de una sola tira. */
+#deviceView {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+#deviceView > .card { margin-bottom: 0; }
+#deviceView > .card.full { grid-column: 1 / -1; }
+
+/* La lista de apps puede ser muy larga: en pantallas grandes se desplaza
+   dentro de la tarjeta para que el resto siga a la vista. */
+@media (min-width: 1101px) {
+  .app-list { max-height: 560px; overflow-y: auto; padding-right: 6px; }
+}
+
+@media (max-width: 1100px) {
+  #deviceView { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
 
 .sidebar .stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
@@ -279,6 +300,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   .card { padding: 14px; border-radius: 12px; margin-bottom: 12px; }
   .card h2 { font-size: 17px; }
   .auth { margin: 16px auto; }
+  #deviceView { gap: 12px; }
 
   .topbar { padding: 12px 14px; gap: 8px 12px; }
   .brand { font-size: 16px; }
