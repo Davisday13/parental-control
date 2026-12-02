@@ -365,8 +365,11 @@
     input.value = limit > 0 ? limit : "";
 
     const used = countedUsage().reduce((sum, u) => sum + (u.seconds || 0), 0);
+    const bar = $("phoneBar");
     if (limit <= 0) {
       meta.textContent = used > 0 ? `Hoy: ${formatDuration(used)}` : "";
+      meta.classList.remove("danger-text");
+      if (bar) bar.parentElement.classList.add("hidden");
       return;
     }
     const reached = used >= limit * 60;
@@ -374,6 +377,11 @@
       ? `Hoy: ${formatDuration(used)} de ${limit} min · bloqueado`
       : `Hoy: ${formatDuration(used)} de ${limit} min`;
     meta.classList.toggle("danger-text", reached);
+    if (bar) {
+      bar.parentElement.classList.remove("hidden");
+      bar.parentElement.classList.toggle("full", reached);
+      bar.style.width = Math.min(100, Math.round((used / (limit * 60)) * 100)) + "%";
+    }
   }
 
   async function savePhoneLimit() {

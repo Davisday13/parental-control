@@ -46,12 +46,12 @@ main { max-width: none; margin: 0 auto; padding: 20px 24px; }
   margin-bottom: 16px;
 }
 
-.card h2 { margin: 0 0 12px; font-size: 18px; }
+.card h2 { margin: 0 0 12px; font-size: 20px; }
 
 .warning { border-left: 4px solid var(--danger); }
 .error { color: var(--danger); min-height: 1em; margin: 8px 0 0; }
 .muted { color: var(--muted); }
-.small { font-size: 12px; }
+.small { font-size: 13px; }
 
 /* Auth */
 .auth { max-width: 420px; margin: 40px auto; }
@@ -92,34 +92,19 @@ button.danger { color: var(--danger); }
 /* Layout */
 .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
 
-/* En la PC: cabecera arriba y dos columnas que crecen de forma independiente,
-   sin filas compartidas ni huecos entre tarjetas. */
+/* En la PC: cabecera arriba y las tarjetas una debajo de otra a todo lo ancho. */
 #deviceView > .card.full { margin-bottom: 16px; }
 
 .content-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  align-items: start;
 }
-.col-main, .col-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.col-main, .col-side { display: contents; }
 .col-main > .card, .col-side > .card { margin-bottom: 0; }
 
-/* Las listas largas se desplazan dentro de su tarjeta para que la pagina
-   quede compacta en el escritorio. */
-@media (min-width: 1101px) {
-  .usage-list { max-height: 460px; overflow-y: auto; padding-right: 6px; }
-  .app-grid { max-height: 620px; overflow-y: auto; padding-right: 6px; }
-  .usage-list::-webkit-scrollbar, .app-grid::-webkit-scrollbar { width: 8px; }
-  .usage-list::-webkit-scrollbar-thumb, .app-grid::-webkit-scrollbar-thumb {
-    background: #cfd8d4;
-    border-radius: 8px;
-  }
-  .usage-list::-webkit-scrollbar-track, .app-grid::-webkit-scrollbar-track { background: transparent; }
-}
-
 @media (max-width: 1100px) {
-  .content-cols { grid-template-columns: 1fr; }
+  .content-cols { gap: 12px; }
 }
 
 @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
@@ -166,9 +151,9 @@ button.danger { color: var(--danger); }
 /* Uso */
 .usage-list { display: flex; flex-direction: column; gap: 10px; }
 .usage-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
-.usage-item .name { font-size: 14px; }
-.usage-item .time { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.bar { grid-column: 1 / -1; height: 8px; background: #edf1ef; border-radius: 6px; overflow: hidden; }
+.usage-item .name { font-size: 16px; }
+.usage-item .time { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { grid-column: 1 / -1; height: 10px; background: #edf1ef; border-radius: 6px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--brand); border-radius: 6px; }
 .usage-item.limit .bar > span { background: #d98324; }
 
@@ -181,7 +166,7 @@ button.danger { color: var(--danger); }
   gap: 10px;
   padding: 10px 0;
   border-top: 1px solid var(--border);
-  font-size: 14px;
+  font-size: 15px;
 }
 .list li:first-child { border-top: none; }
 
@@ -190,10 +175,10 @@ button.danger { color: var(--danger); }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 7px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   user-select: none;
 }
@@ -239,8 +224,8 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   color: var(--muted);
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 13px;
+  padding: 8px 16px;
+  font-size: 14px;
   font-weight: 500;
 }
 .chip:hover { background: #eef4f1; color: var(--brand-dark); }
@@ -249,8 +234,8 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 /* Rejilla de apps: tarjetas compactas en varias columnas, como en AppEspia. */
 .app-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px;
   margin-top: 12px;
   padding: 2px;
 }
@@ -272,27 +257,27 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .app-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
 .app-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
   display: grid;
   place-items: center;
   color: #fff;
   font-weight: 700;
-  font-size: 17px;
+  font-size: 19px;
   flex: none;
 }
 
 .app-info { display: flex; flex-direction: column; min-width: 0; }
 .app-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .app-pkg {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -301,7 +286,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 
 .app-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 20px; }
 .app-usage {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -315,23 +300,23 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 }
 
 .app-limit input {
-  width: 78px;
-  padding: 7px 8px;
-  font-size: 13px;
+  width: 90px;
+  padding: 8px;
+  font-size: 15px;
   text-align: center;
 }
 
-.app-limit .unit { font-size: 12px; color: var(--muted); }
-.app-limit button { padding: 7px 10px; font-size: 13px; margin-left: auto; }
+.app-limit .unit { font-size: 13px; color: var(--muted); }
+.app-limit button { padding: 8px 12px; font-size: 14px; margin-left: auto; }
 
 .badge {
   display: inline-block;
   margin-left: 6px;
-  padding: 1px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: #e6f1ec;
   color: var(--brand-dark);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   vertical-align: middle;
 }
@@ -340,9 +325,17 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 
 /* Limite total del telefono */
 .phone-limit-row { margin-top: 10px; }
-.phone-limit-row input { width: 110px; }
-.phone-limit-row .unit { font-size: 12px; color: var(--muted); }
+.phone-limit-row input { width: 130px; }
+.phone-limit-row .unit { font-size: 13px; color: var(--muted); }
+.phone-bar { margin-top: 14px; }
+.phone-bar.full > span { background: var(--danger); }
 .danger-text { color: var(--danger) !important; font-weight: 600; }
+
+/* El horario aprovecha el ancho: los campos crecen hasta llenar la fila. */
+#bedtimeForm .row { align-items: flex-end; }
+#bedtimeForm .row > input { flex: 1 1 220px; }
+#bedtimeForm label.inline { flex: 1 1 220px; }
+#bedtimeForm label.inline input { flex: 1 1 auto; min-width: 0; }
 
 @media (max-width: 700px) {
   main { padding: 12px; }
@@ -429,6 +422,29 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .modal-card label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
 .modal-card input { width: 100%; }
 .modal-card .row { justify-content: flex-end; gap: 8px; }
+
+/* En pantallas grandes las listas largas se desplazan dentro de su tarjeta
+   (van al final para que manden sobre los estilos base de cada lista). */
+@media (min-width: 1101px) {
+  .usage-list { max-height: 520px; overflow-y: auto; padding-right: 6px; }
+  .app-grid { max-height: 640px; overflow-y: auto; padding-right: 6px; }
+  .usage-list::-webkit-scrollbar, .app-grid::-webkit-scrollbar { width: 8px; }
+  .usage-list::-webkit-scrollbar-thumb, .app-grid::-webkit-scrollbar-thumb {
+    background: #cfd8d4;
+    border-radius: 8px;
+  }
+  .usage-list::-webkit-scrollbar-track, .app-grid::-webkit-scrollbar-track { background: transparent; }
+}
+
+/* Con tanto ancho, "Uso de hoy" se reparte en dos columnas. */
+@media (min-width: 1200px) {
+  .usage-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 32px;
+    row-gap: 14px;
+  }
+}
 
 
 
