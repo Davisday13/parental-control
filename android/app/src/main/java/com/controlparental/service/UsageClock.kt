@@ -46,7 +46,10 @@ object UsageClock {
 
         val edit = prefs.edit().putString(DAY_KEY, day)
         for (key in prefs.all.keys) {
-            if (key.startsWith(PREFIX)) edit.remove(key)
+            // Ojo: DAY_KEY ("clock_day") tambien empieza por PREFIX ("clock_").
+            // Si se borrara, el dia nunca quedaria guardado y los contadores
+            // se reiniciarian en cada tick, sin llegar nunca al limite.
+            if (key != DAY_KEY && key.startsWith(PREFIX)) edit.remove(key)
         }
         edit.apply()
         lastAt = 0L
@@ -63,7 +66,7 @@ object UsageClock {
         ensureToday()
         val result = LinkedHashMap<String, Long>()
         for ((key, value) in Prefs.store().all) {
-            if (!key.startsWith(PREFIX)) continue
+            if (key == DAY_KEY || !key.startsWith(PREFIX)) continue
             val seconds = (value as? Long) ?: continue
             if (seconds > 0) result[key.removePrefix(PREFIX)] = seconds
         }

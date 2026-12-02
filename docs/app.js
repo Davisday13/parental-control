@@ -293,8 +293,27 @@
 
   /* ---------- render ---------- */
 
+  /**
+   * Igual que en el telefono: no cuentan el lanzador, Ajustes, el sistema
+   * ni esta app. Asi el total del panel coincide con el que usa el bloqueo.
+   */
+  function isCountedPackage(pkg) {
+    if (!pkg) return false;
+    const p = String(pkg).toLowerCase();
+    if (p === "com.controlparental" || p === "android") return false;
+    return !p.includes("launcher") &&
+      !p.endsWith(".home") &&
+      !p.includes("systemui") &&
+      !p.endsWith(".settings") &&
+      p !== "com.android.settings";
+  }
+
+  function countedUsage() {
+    return data.usage.filter((u) => isCountedPackage(u.package));
+  }
+
   function renderUsage() {
-    const used = data.usage.filter((u) => u.seconds > 0);
+    const used = countedUsage().filter((u) => u.seconds > 0);
     const total = used.reduce((sum, u) => sum + u.seconds, 0);
     $("usageTotal").textContent = used.length ? `Total: ${formatDuration(total)}` : "";
 
@@ -328,7 +347,7 @@
     const limit = current ? Number(current.daily_limit_minutes || 0) : 0;
     input.value = limit > 0 ? limit : "";
 
-    const used = data.usage.reduce((sum, u) => sum + (u.seconds || 0), 0);
+    const used = countedUsage().reduce((sum, u) => sum + (u.seconds || 0), 0);
     if (limit <= 0) {
       meta.textContent = used > 0 ? `Hoy: ${formatDuration(used)}` : "";
       return;
