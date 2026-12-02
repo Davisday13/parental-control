@@ -102,58 +102,65 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="row space-between wrap">
-              <h2>Uso de hoy</h2>
-              <span class="muted" id="usageTotal"></span>
-            </div>
-            <div id="usageList" class="usage-list"></div>
-          </div>
-
-          <div class="card">
-            <div class="row space-between wrap">
-              <h2>Tiempo total del teléfono</h2>
-              <span class="muted small" id="phoneLimitMeta"></span>
-            </div>
-            <p class="muted small">
-              Tiempo de pantalla al día para todo el teléfono. Al llegar, se bloquea igual
-              que con <strong>Bloquear teléfono</strong>. Deja el campo vacío o en 0 para
-              no poner límite.
-            </p>
-            <div class="row wrap phone-limit-row">
-              <input type="number" id="phoneLimitInput" min="0" max="1440"
-                     inputmode="numeric" placeholder="sin límite" />
-              <span class="unit">min/día</span>
-              <button id="savePhoneLimit" type="button">Guardar</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="row space-between wrap">
-              <h2>Apps y límites de tiempo</h2>
-              <span class="muted small" id="appsMeta"></span>
-            </div>
-            <p class="muted small">
-              Estas son las apps que reporta el teléfono. Escribe los minutos diarios y pulsa
-              <strong>Guardar</strong>. Si dejas el campo vacío, la app queda sin límite.
-            </p>
-            <input type="search" id="appSearch" class="search" placeholder="Buscar app…" />
-            <div id="appList" class="app-list"></div>
-          </div>
-
-          <div class="card">
-            <h2>Horario de descanso</h2>
-            <form id="bedtimeForm" class="stack">
-              <div class="row wrap">
-                <label class="inline">Desde <input type="time" id="bedStart" value="21:00" required /></label>
-                <label class="inline">Hasta <input type="time" id="bedEnd" value="07:00" required /></label>
-                <input type="text" id="bedLabel" placeholder="Etiqueta (opcional)" />
+          <div class="content-cols">
+            <div class="col-main">
+              <div class="card">
+                <div class="row space-between wrap">
+                  <h2>Uso de hoy</h2>
+                  <span class="muted" id="usageTotal"></span>
+                </div>
+                <div id="usageList" class="usage-list"></div>
               </div>
-              <div class="days" id="bedDays"></div>
-              <button type="submit">Añadir horario</button>
-            </form>
-            <ul id="bedtimeList" class="list"></ul>
+
+              <div class="card">
+                <div class="row space-between wrap">
+                  <h2>Apps y límites de tiempo</h2>
+                  <span class="muted small" id="appsMeta"></span>
+                </div>
+                <p class="muted small">
+                  Estas son las apps que reporta el teléfono. Escribe los minutos diarios y pulsa
+                  <strong>Guardar</strong>. Si dejas el campo vacío, la app queda sin límite.
+                </p>
+                <input type="search" id="appSearch" class="search" placeholder="Buscar app…" />
+                <div id="appList" class="app-list"></div>
+              </div>
+            </div>
+
+            <div class="col-side">
+              <div class="card">
+                <div class="row space-between wrap">
+                  <h2>Tiempo total del teléfono</h2>
+                  <span class="muted small" id="phoneLimitMeta"></span>
+                </div>
+                <p class="muted small">
+                  Tiempo de pantalla al día para todo el teléfono. Al llegar, se bloquea igual
+                  que con <strong>Bloquear teléfono</strong>. Deja el campo vacío o en 0 para
+                  no poner límite.
+                </p>
+                <div class="row wrap phone-limit-row">
+                  <input type="number" id="phoneLimitInput" min="0" max="1440"
+                         inputmode="numeric" placeholder="sin límite" />
+                  <span class="unit">min/día</span>
+                  <button id="savePhoneLimit" type="button">Guardar</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <h2>Horario de descanso</h2>
+                <form id="bedtimeForm" class="stack">
+                  <div class="row wrap">
+                    <label class="inline">Desde <input type="time" id="bedStart" value="21:00" required /></label>
+                    <label class="inline">Hasta <input type="time" id="bedEnd" value="07:00" required /></label>
+                    <input type="text" id="bedLabel" placeholder="Etiqueta (opcional)" />
+                  </div>
+                  <div class="days" id="bedDays"></div>
+                  <button type="submit">Añadir horario</button>
+                </form>
+                <ul id="bedtimeList" class="list"></ul>
+              </div>
+            </div>
           </div>
+        </div>
         </div>
       </section>
     </section>

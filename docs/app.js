@@ -306,6 +306,7 @@
     if (p.includes("packageinstaller") || p.includes("package.installer")) return false;
     if (p.includes("google.android.gms") || p.includes("google.android.gsf")) return false;
     if (p.includes(".ext.services") || p.includes("permissioncontroller")) return false;
+    if (p.includes("floattasks")) return false;
     return !p.includes("launcher") &&
       !p.endsWith(".home") &&
       !p.includes("systemui") &&
