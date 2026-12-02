@@ -15,6 +15,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.controlparental.R
 import com.controlparental.data.Prefs
+import com.controlparental.service.AppRules
 import com.controlparental.service.SyncWorker
 import java.lang.ref.WeakReference
 import java.util.Locale
@@ -36,7 +37,7 @@ class BlockActivity : AppCompatActivity() {
      */
     private val watcher = object : Runnable {
         override fun run() {
-            if (!Prefs.locked || Prefs.inLockGrace) {
+            if (!shouldStayBlocked()) {
                 finish()
                 return
             }
@@ -46,22 +47,40 @@ class BlockActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * La pantalla sigue puesta si el padre bloqueo el telefono o si se agoto
+     * el tiempo total de uso del dia. El PIN del padre da unos minutos.
+     */
+    private fun shouldStayBlocked(): Boolean {
+        val locked = Prefs.locked && !Prefs.inLockGrace
+        val phoneLimit = Prefs.phoneLimitMinutes > 0 &&
+            AppRules.phoneLimitReached(this) &&
+            !Prefs.inPhoneGrace
+        return locked || phoneLimit
+    }
+
+    private fun phoneLimitActive(): Boolean =
+        !Prefs.locked && Prefs.phoneLimitMinutes > 0 && AppRules.phoneLimitReached(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
 
-        if (!Prefs.locked || Prefs.inLockGrace) {
+        if (!shouldStayBlocked()) {
             finish()
             return
         }
 
         setContentView(R.layout.activity_block)
 
-        val message = intent.getStringExtra(EXTRA_MESSAGE)
-            ?.takeIf { it.isNotBlank() }
-            ?: Prefs.lockMessage.takeIf { it.isNotBlank() }
+        val fromPanel = intent.getStringExtra(EXTRA_MESSAGE)?.takeIf { it.isNotBlank() }
+        val message = fromPanel
+            ?: if (phoneLimitActive()) AppRules.phoneLimitMessage()
+            else Prefs.lockMessage.takeIf { it.isNotBlank() }
             ?: "Tu padre o madre bloqueó este teléfono. Pídele que lo desbloquee."
         findViewById<TextView>(R.id.blockMessage).text = message
+        findViewById<TextView>(R.id.blockTitle).text =
+            if (phoneLimitActive()) "Tiempo agotado" else "Teléfono bloqueado"
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -80,7 +99,7 @@ class BlockActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         LockScreen.attach(this)
-        if (!Prefs.locked || Prefs.inLockGrace) finish()
+        if (!shouldStayBlocked()) finish()
     }
 
     override fun onDestroy() {
@@ -130,6 +149,7 @@ class BlockActivity : AppCompatActivity() {
                     Prefs.grantLockGrace(15)
                     Prefs.grantGrace(15)
                     Prefs.grantSettingsPass(180)
+                    Prefs.grantPhoneGrace(15)
                     toast("Desbloqueado 15 minutos")
                     dialog.dismiss()
                     finish()

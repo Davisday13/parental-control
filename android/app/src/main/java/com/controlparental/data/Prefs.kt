@@ -81,6 +81,23 @@ object Prefs {
         lockGraceUntil = System.currentTimeMillis() + minutes * 60_000L
     }
 
+    /** Minutos de pantalla al dia para todo el telefono. 0 = sin limite. */
+    var phoneLimitMinutes: Int
+        get() = sp.getInt("phone_limit_minutes", 0)
+        set(value) = sp.edit().putInt("phone_limit_minutes", value).apply()
+
+    /** Minuto hasta el que el padre dejo usar el telefono aunque se acabo el tiempo total. */
+    var phoneGraceUntil: Long
+        get() = sp.getLong("phone_grace_until", 0L)
+        set(value) = sp.edit().putLong("phone_grace_until", value).apply()
+
+    val inPhoneGrace: Boolean
+        get() = System.currentTimeMillis() < phoneGraceUntil
+
+    fun grantPhoneGrace(minutes: Int) {
+        phoneGraceUntil = System.currentTimeMillis() + minutes * 60_000L
+    }
+
     /** Intentos fallidos de PIN en la pantalla de bloqueo. */
     var lockAttempts: Int
         get() = sp.getInt("lock_attempts", 0)
@@ -191,6 +208,7 @@ object Prefs {
             .remove("last_sync")
             .remove("limits")
             .remove("bedtimes")
+            .remove("phone_limit_minutes")
             .putBoolean("paused", false)
             .apply()
     }

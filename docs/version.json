@@ -1,7 +1,7 @@
 {
-  "versionCode": 13,
-  "versionName": "1.4.0",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.4.0/controlparental-v1.4.0.apk",
-  "sha256": "668bbe5f2338eff58152dc3bcf9b021ff1f3e1067fab7de83b5942ecf814fbb9",
-  "notes": "Los limites de tiempo ahora si se cumplen: la app cuenta el tiempo de uso por su cuenta (antes dependia de las estadisticas de Android, que se actualizan con retraso) y corta en cuanto se agota, con una pantalla que explica que se acabo el tiempo. Ademas, la pantalla principal muestra los limites activos con los minutos usados y los que faltan."
+  "versionCode": 14,
+  "versionName": "1.5.0",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.5.0/controlparental-v1.5.0.apk",
+  "sha256": "578b0baca1bfdf737a32ace07ae30680967e4eb6ab208eb502ed0aa0cecb4cca",
+  "notes": "Nuevo limite TOTAL de uso del telefono al dia (por ejemplo 2 h): al llegar, el telefono se bloquea igual que con el boton Bloquear telefono, y vuelve a estar disponible al dia siguiente. Se configura en el panel, en la tarjeta Tiempo total del telefono. Ademas, los limites, el horario y el bloqueo siguen funcionando sin internet con la ultima configuracion que llego del panel."
 }

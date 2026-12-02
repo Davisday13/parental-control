@@ -1,7 +1,7 @@
 /* Control Parental - app del padre (PWA)
  * Cachea solo la interfaz. Los datos siempre vienen de Supabase.
  */
-const CACHE = "cp-parent-v2";
+const CACHE = "cp-parent-v3";
 const SHELL = [
   "./",
   "./index.html",

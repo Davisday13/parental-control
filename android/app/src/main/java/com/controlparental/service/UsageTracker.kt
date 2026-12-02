@@ -106,6 +106,20 @@ object UsageTracker {
         }
     }
 
+    /**
+     * True si el tiempo de esa app cuenta como "uso del telefono".
+     * Se descartan lanzadores, ajustes, la propia app y el sistema.
+     */
+    fun isCounted(context: Context, pkg: String): Boolean {
+        if (pkg == context.packageName) return false
+        if (pkg in ignored) return false
+        val p = pkg.lowercase()
+        return !p.contains("launcher") &&
+            !p.endsWith(".home") &&
+            !p.contains("systemui") &&
+            !p.endsWith(".settings")
+    }
+
     fun hasUsageAccess(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

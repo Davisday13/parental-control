@@ -26,5 +26,7 @@ data class SyncConfig(
     val locked: Boolean,
     val lockMessage: String?,
     val limits: Map<String, Int>,
-    val bedtimes: List<Bedtime>
+    val bedtimes: List<Bedtime>,
+    /** Minutos de pantalla al dia para todo el telefono. 0 = sin limite. */
+    val phoneLimitMinutes: Int = 0
 )

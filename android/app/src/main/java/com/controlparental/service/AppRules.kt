@@ -11,6 +11,9 @@ import java.util.Calendar
  */
 object AppRules {
 
+    private var totalCached = 0L
+    private var totalCachedAt = 0L
+
     fun limitMinutes(pkg: String): Int = Prefs.limits()[pkg] ?: 0
 
     /**
@@ -28,6 +31,54 @@ object AppRules {
         val limit = limitMinutes(pkg)
         if (limit <= 0) return Long.MAX_VALUE
         return (limit * 60L) - usageSeconds(context, pkg)
+    }
+
+    /* ---------- limite total del telefono ---------- */
+
+    fun phoneLimitMinutes(): Int = Prefs.phoneLimitMinutes
+
+    /**
+     * Segundos de pantalla usados hoy en todo el telefono (suma de apps).
+     * Se guarda unos segundos en memoria: consultar las estadisticas de Android
+     * en cada cambio de ventana seria muy lento.
+     */
+    fun totalUsageSeconds(context: Context): Long {
+        val now = System.currentTimeMillis()
+        if (now - totalCachedAt < 10_000) return totalCached
+
+        val usage = LinkedHashMap(UsageTracker.usageToday(context))
+        for ((pkg, seconds) in UsageClock.all(context)) {
+            if (seconds > (usage[pkg] ?: 0L)) usage[pkg] = seconds
+        }
+        var total = 0L
+        for ((pkg, seconds) in usage) {
+            if (UsageTracker.isCounted(context, pkg)) total += seconds
+        }
+
+        totalCached = total
+        totalCachedAt = now
+        return total
+    }
+
+    /** True cuando se agoto el tiempo total de pantalla del dia. */
+    fun phoneLimitReached(context: Context): Boolean {
+        if (Prefs.paused) return false
+        val limit = phoneLimitMinutes()
+        if (limit <= 0) return false
+        return totalUsageSeconds(context) >= limit * 60L
+    }
+
+    fun phoneLimitMessage(): String {
+        val limit = phoneLimitMinutes()
+        val hours = limit / 60
+        val minutes = limit % 60
+        val text = when {
+            hours > 0 && minutes > 0 -> "$hours h $minutes min"
+            hours > 0 -> "$hours h"
+            else -> "$minutes min"
+        }
+        return "Se acabó el tiempo de uso del teléfono por hoy ($text). " +
+            "Mañana vuelve a estar disponible."
     }
 
     /** Motivo por el que la app no se puede usar ahora, o null si se puede. */

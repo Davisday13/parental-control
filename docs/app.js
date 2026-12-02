@@ -108,6 +108,10 @@
     $("lockDeviceBtn").addEventListener("click", toggleLock);
     $("deleteDeviceBtn").addEventListener("click", deleteDevice);
     $("bedtimeForm").addEventListener("submit", saveBedtime);
+    $("savePhoneLimit").addEventListener("click", savePhoneLimit);
+    $("phoneLimitInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") savePhoneLimit();
+    });
 
     $("appSearch").addEventListener("input", renderApps);
 
@@ -282,6 +286,7 @@
     };
 
     renderUsage();
+    renderPhoneLimit();
     renderApps();
     renderBedtimes();
   }
@@ -313,6 +318,50 @@
           <span class="bar"><span style="width:${pct}%"></span></span>
         </div>`;
     }).join("");
+  }
+
+  function renderPhoneLimit() {
+    const input = $("phoneLimitInput");
+    const meta = $("phoneLimitMeta");
+    if (!input || !meta) return;
+
+    const limit = current ? Number(current.daily_limit_minutes || 0) : 0;
+    input.value = limit > 0 ? limit : "";
+
+    const used = data.usage.reduce((sum, u) => sum + (u.seconds || 0), 0);
+    if (limit <= 0) {
+      meta.textContent = used > 0 ? `Hoy: ${formatDuration(used)}` : "";
+      return;
+    }
+    const reached = used >= limit * 60;
+    meta.textContent = reached
+      ? `Hoy: ${formatDuration(used)} de ${limit} min · bloqueado`
+      : `Hoy: ${formatDuration(used)} de ${limit} min`;
+    meta.classList.toggle("danger-text", reached);
+  }
+
+  async function savePhoneLimit() {
+    if (!current) return;
+
+    const raw = parseInt($("phoneLimitInput").value, 10);
+    const minutes = isNaN(raw) || raw < 1 ? 0 : Math.min(raw, 1440);
+
+    const { error } = await db
+      .from("devices")
+      .update({ daily_limit_minutes: minutes })
+      .eq("id", current.id);
+
+    if (error) {
+      if (String(error.message).includes("daily_limit_minutes")) {
+        return toast("Falta ejecutar supabase/phone-limit.sql en Supabase");
+      }
+      return toast(error.message);
+    }
+
+    current.daily_limit_minutes = minutes;
+    $("phoneLimitInput").value = minutes > 0 ? minutes : "";
+    toast(minutes > 0 ? `Límite total: ${minutes} min/día` : "Sin límite total");
+    await loadDevices();
   }
 
   function hashColor(value) {

@@ -72,6 +72,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
             Prefs.lockMessage = cfg.lockMessage ?: ""
             Prefs.setLimits(cfg.limits)
             Prefs.setBedtimes(cfg.bedtimes)
+            Prefs.phoneLimitMinutes = cfg.phoneLimitMinutes
             Prefs.lastSync = System.currentTimeMillis()
 
             try {

@@ -30,6 +30,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var lastBlockedAt = 0L
     private var lastGuardAt = 0L
     private var lastLockShownAt = 0L
+    private var lastPhoneShownAt = 0L
 
     /**
      * Revisa aunque el nino no cambie de ventana. Cada 5 s si la app abierta
@@ -45,7 +46,8 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
     private fun tickDelay(): Long {
         val limited = AppRules.limitMinutes(foregroundPackage) > 0
-        return if (limited || AppRules.isBedtimeNow()) 5_000 else 20_000
+        val phoneLimit = Prefs.phoneLimitMinutes > 0
+        return if (limited || phoneLimit || AppRules.isBedtimeNow()) 5_000 else 20_000
     }
 
     /** El panel cambio algo: aplicarlo ya, sin esperar a la proxima ventana. */
@@ -257,9 +259,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private fun evaluate(pkg: String) {
         if (pkg.isBlank()) return
 
-        // Si el panel ya desbloqueo, cerramos la pantalla de bloqueo aunque
-        // el evento venga de nuestra propia app o del sistema.
-        if (!Prefs.locked) LockScreen.hide()
+        // Si el panel ya desbloqueo (o se acabo el tiempo total), cerramos la
+        // pantalla de bloqueo aunque el evento venga de nuestra propia app.
+        val phoneLimited = AppRules.phoneLimitReached(this)
+        if (!Prefs.locked && !phoneLimited) LockScreen.hide()
 
         if (pkg == packageName) return          // deja usar esta app
         if (pkg == "com.android.systemui") return
@@ -276,6 +279,23 @@ class AppBlockAccessibilityService : AccessibilityService() {
                 if (now - lastLockShownAt > 1000) {
                     lastLockShownAt = now
                     LockScreen.show(this, Prefs.lockMessage)
+                }
+                return
+            }
+        }
+
+        // Se agoto el tiempo total de pantalla del dia (ej. 2 horas).
+        if (phoneLimited) {
+            if (Prefs.inPhoneGrace) {
+                LockScreen.hide()
+            } else if (LockScreen.isAllowedWhileLocked(pkg)) {
+                LockScreen.hide()
+                return
+            } else {
+                val now = System.currentTimeMillis()
+                if (now - lastPhoneShownAt > 1000) {
+                    lastPhoneShownAt = now
+                    LockScreen.show(this, AppRules.phoneLimitMessage())
                 }
                 return
             }

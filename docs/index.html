@@ -112,6 +112,24 @@
 
           <div class="card">
             <div class="row space-between wrap">
+              <h2>Tiempo total del teléfono</h2>
+              <span class="muted small" id="phoneLimitMeta"></span>
+            </div>
+            <p class="muted small">
+              Tiempo de pantalla al día para todo el teléfono. Al llegar, se bloquea igual
+              que con <strong>Bloquear teléfono</strong>. Deja el campo vacío o en 0 para
+              no poner límite.
+            </p>
+            <div class="row wrap phone-limit-row">
+              <input type="number" id="phoneLimitInput" min="0" max="1440"
+                     inputmode="numeric" placeholder="sin límite" />
+              <span class="unit">min/día</span>
+              <button id="savePhoneLimit" type="button">Guardar</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row space-between wrap">
               <h2>Apps y límites de tiempo</h2>
               <span class="muted small" id="appsMeta"></span>
             </div>

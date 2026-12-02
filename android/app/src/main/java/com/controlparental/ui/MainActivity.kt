@@ -26,6 +26,7 @@ import com.controlparental.data.Prefs
 import com.controlparental.data.SupabaseClient
 import com.controlparental.data.UpdateChecker
 import com.controlparental.receiver.ParentalDeviceAdminReceiver
+import com.controlparental.service.AppRules
 import com.controlparental.service.ForegroundService
 import com.controlparental.service.SyncWorker
 import com.controlparental.service.UsageClock
@@ -292,6 +293,17 @@ class MainActivity : AppCompatActivity() {
             val activeLimits = Prefs.limits().size
             if (activeLimits > 0) {
                 parts.add("⏱ Límites activos: $activeLimits app(s)")
+            }
+            if (Prefs.phoneLimitMinutes > 0) {
+                val total = AppRules.totalUsageSeconds(this)
+                val reached = total >= Prefs.phoneLimitMinutes * 60L
+                parts.add(
+                    if (reached) {
+                        "⛔ Tiempo de uso agotado hoy (${formatDuration(total)} de ${Prefs.phoneLimitMinutes} min)"
+                    } else {
+                        "⏳ Uso de hoy: ${formatDuration(total)} de ${Prefs.phoneLimitMinutes} min"
+                    }
+                )
             }
             if (!isAccessibilityEnabled()) {
                 parts.add("⚠ Falta activar el bloqueo por accesibilidad")
