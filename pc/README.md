@@ -1,0 +1,45 @@
+# Control Parental para Windows
+
+Agente que cuenta el tiempo de uso de la PC, lo sincroniza con el panel del
+padre (Supabase) y bloquea la pantalla cuando se acaba el tiempo, llega el
+horario de descanso o el padre bloquea el equipo desde el panel.
+
+## Compilar
+
+Requiere Python 3.11+ y PyInstaller.
+
+```powershell
+python -m pip install --upgrade pyinstaller
+.\build.ps1
+```
+
+El ejecutable queda en `dist\ControlParentalPC.exe` (un solo archivo, no hace
+falta instalar Python en la PC del niño).
+
+## Uso
+
+```text
+ControlParentalPC.exe --run        arranca el control (lo normal)
+ControlParentalPC.exe --setup      abre la ventana de configuración
+ControlParentalPC.exe --uninstall  quita el arranque automático
+ControlParentalPC.exe --selftest   comprueba que el ejecutable arranca
+```
+
+## Cómo funciona
+
+- Cuenta 5 segundos cada 5 segundos, solo con la sesión de Windows abierta.
+- Deja de contar tras 15 minutos sin actividad, salvo que haya una ventana a
+  pantalla completa (video o juego).
+- Sincroniza con el panel cada 60 segundos.
+- Se registra en `HKCU\...\Run` y crea la tarea programada `ControlParentalPC`
+  (cada minuto) para volver a abrirse si alguien lo cierra.
+- La configuración y el contador están en
+  `%LOCALAPPDATA%\ControlParentalPC\config.json`; el registro en `agent.log`.
+
+## Límites
+
+- Sin permisos de administrador no se puede impedir que alguien con la cuenta
+  del niño lo cierre desde el Administrador de tareas; la tarea programada lo
+  vuelve a abrir en menos de un minuto.
+- El niño debe usar una cuenta de Windows **que no sea administrador**.
+- No guarda teclas, capturas, mensajes ni contenido de la pantalla.

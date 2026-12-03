@@ -1,0 +1,911 @@
+"""
+Control Parental - agente para Windows.
+
+Cuenta el tiempo de uso de la PC, lo sincroniza con el panel del padre
+(Supabase) y muestra una pantalla de bloqueo a pantalla completa cuando
+se acaba el tiempo diario, llega el horario de descanso o el padre
+bloquea el equipo desde el panel.
+
+Uso:
+    ControlParentalPC.exe --run        arranca el control (lo normal)
+    ControlParentalPC.exe --setup      abre la ventana de configuracion
+    ControlParentalPC.exe --uninstall  quita el arranque automatico
+
+Solo usa la biblioteca estandar de Python (tkinter incluido).
+"""
+
+import ctypes
+import hashlib
+import hmac
+import json
+import os
+import platform as _platform
+import secrets
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+from datetime import date, datetime
+
+import tkinter as tk
+from tkinter import font as tkfont
+
+# ---------------------------------------------------------------------------
+# Configuracion
+# ---------------------------------------------------------------------------
+
+SUPABASE_URL = "https://ijqexuilgougtnkrdmdx.supabase.co"
+SUPABASE_KEY = "sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7"
+
+APP_TITLE = "Control Parental"
+TASK_NAME = "ControlParentalPC"
+RUN_KEY = "ControlParentalPC"
+PC_PACKAGE = "windows.pc"
+GRACE_MINUTES = 15
+
+BASE_DIR = os.path.join(
+    os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
+    "ControlParentalPC",
+)
+CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
+SETUP_FLAG = os.path.join(BASE_DIR, "open_setup.flag")
+LOG_PATH = os.path.join(BASE_DIR, "agent.log")
+
+DEFAULTS = {
+    "paired": False,
+    "token": "",
+    "device_id": "",
+    "name": "",
+    "pin_salt": "",
+    "pin_hash": "",
+    "day": "",
+    "seconds": 0,
+    "paused": False,
+    "locked": False,
+    "lock_message": "",
+    "phone_limit_minutes": 0,
+    "bedtimes": [],
+    "grace_until": 0,
+    "last_sync": 0,
+    "last_error": "",
+}
+
+STATE = {"blocked": False}
+
+
+def log(message):
+    try:
+        os.makedirs(BASE_DIR, exist_ok=True)
+        if os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > 300_000:
+            try:
+                os.replace(LOG_PATH, LOG_PATH + ".1")
+            except OSError:
+                pass
+        with open(LOG_PATH, "a", encoding="utf-8") as fh:
+            fh.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {message}\n")
+    except OSError:
+        pass
+
+
+class Store:
+    """Configuracion y contador local, seguros entre hilos."""
+
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.data = dict(DEFAULTS)
+        self.load()
+
+    def load(self):
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                for key in DEFAULTS:
+                    if key in loaded:
+                        self.data[key] = loaded[key]
+        except (OSError, ValueError):
+            pass
+
+    def save(self):
+        with self.lock:
+            snapshot = dict(self.data)
+        try:
+            os.makedirs(BASE_DIR, exist_ok=True)
+            tmp = CONFIG_PATH + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(snapshot, fh, ensure_ascii=False, indent=1)
+            os.replace(tmp, CONFIG_PATH)
+        except OSError as exc:
+            log(f"no se pudo guardar la configuracion: {exc}")
+
+    def get(self, key, default=None):
+        with self.lock:
+            return self.data.get(key, default)
+
+    def update(self, **values):
+        with self.lock:
+            self.data.update(values)
+
+
+# ---------------------------------------------------------------------------
+# Windows: sesion activa
+# ---------------------------------------------------------------------------
+
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32.GetTickCount64.restype = ctypes.c_ulonglong
+user32.OpenInputDesktop.argtypes = [ctypes.c_uint, ctypes.c_bool, ctypes.c_uint]
+user32.OpenInputDesktop.restype = ctypes.c_void_p
+user32.CloseDesktop.argtypes = [ctypes.c_void_p]
+
+
+class LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+
+class RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+user32.GetForegroundWindow.restype = ctypes.c_void_p
+user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(RECT)]
+user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+user32.GetAncestor.restype = ctypes.c_void_p
+user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+user32.BringWindowToTop.argtypes = [ctypes.c_void_p]
+user32.SetFocus.argtypes = [ctypes.c_void_p]
+user32.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+user32.AttachThreadInput.argtypes = [ctypes.c_ulong, ctypes.c_ulong, ctypes.c_bool]
+kernel32.GetCurrentThreadId.restype = ctypes.c_ulong
+
+
+def force_foreground(hwnd):
+    """Pone la ventana delante y le da el teclado aunque Windows se resista."""
+    if not hwnd:
+        return
+    root = user32.GetAncestor(hwnd, 2) or hwnd  # GA_ROOT
+    foreground = user32.GetForegroundWindow()
+    if not foreground:
+        user32.BringWindowToTop(root)
+        user32.SetForegroundWindow(root)
+        return
+    other = user32.GetWindowThreadProcessId(foreground, None)
+    current = kernel32.GetCurrentThreadId()
+    if other and other != current:
+        user32.AttachThreadInput(current, other, True)
+        try:
+            user32.BringWindowToTop(root)
+            user32.SetForegroundWindow(root)
+            user32.SetFocus(root)
+        finally:
+            user32.AttachThreadInput(current, other, False)
+    else:
+        user32.BringWindowToTop(root)
+        user32.SetForegroundWindow(root)
+
+
+def desktop_unlocked():
+    """False cuando la sesion esta bloqueada o en la pantalla de inicio."""
+    handle = user32.OpenInputDesktop(0, False, 0x0100)
+    if not handle:
+        return False
+    user32.CloseDesktop(handle)
+    return True
+
+
+def idle_seconds():
+    info = LASTINPUTINFO()
+    info.cbSize = ctypes.sizeof(info)
+    if not user32.GetLastInputInfo(ctypes.byref(info)):
+        return 0
+    return max(0.0, (kernel32.GetTickCount64() - info.dwTime) / 1000.0)
+
+
+def fullscreen_foreground():
+    """Verdadero si la ventana activa ocupa toda la pantalla (video, juego)."""
+    handle = user32.GetForegroundWindow()
+    if not handle:
+        return False
+    rect = RECT()
+    if not user32.GetWindowRect(handle, ctypes.byref(rect)):
+        return False
+    width = user32.GetSystemMetrics(0)
+    height = user32.GetSystemMetrics(1)
+    return (rect.right - rect.left) >= width - 2 and (rect.bottom - rect.top) >= height - 2
+
+
+def session_active():
+    """Cuenta si la sesion esta abierta y hay uso reciente o pantalla completa."""
+    if not desktop_unlocked():
+        return False
+    return idle_seconds() < 900 or fullscreen_foreground()
+
+
+# ---------------------------------------------------------------------------
+# Supabase
+# ---------------------------------------------------------------------------
+
+def rpc(function, payload, timeout=25):
+    body = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        f"{SUPABASE_URL}/rest/v1/rpc/{function}",
+        data=body,
+        method="POST",
+        headers={
+            "apikey": SUPABASE_KEY,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read().decode("utf-8")
+            return json.loads(raw) if raw.strip() else None
+    except urllib.error.HTTPError as exc:
+        try:
+            message = json.loads(exc.read().decode("utf-8")).get("message", "")
+        except Exception:
+            message = ""
+        raise RuntimeError(message or f"http_{exc.code}") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"sin conexion ({exc.reason})") from None
+
+
+def pair_device(code, name):
+    token = secrets.token_hex(32)
+    rows = rpc(
+        "pair_device",
+        {
+            "p_code": code.strip().upper(),
+            "p_device_uid": uuid.uuid4().hex,
+            "p_name": name.strip(),
+            "p_token": token,
+            "p_platform": "windows",
+        },
+    )
+    row = rows[0] if isinstance(rows, list) and rows else None
+    if not row:
+        raise RuntimeError("respuesta vacia del servidor")
+    return token, row["device_id"], row.get("device_name") or name
+
+
+def sync_once(store):
+    today = date.today().isoformat()
+    with store.lock:
+        if store.data["day"] != today:
+            store.data["day"] = today
+            store.data["seconds"] = 0
+        seconds = int(store.data["seconds"])
+        token = store.data["token"]
+
+    items = [
+        {
+            "package": PC_PACKAGE,
+            "seconds": seconds,
+            "label": "Windows",
+            "version": _platform.version()[:40],
+        }
+    ]
+    config = rpc("sync_device", {"p_token": token, "p_day": today, "p_items": items})
+    if not isinstance(config, dict):
+        raise RuntimeError("respuesta invalida del servidor")
+
+    with store.lock:
+        store.data["paused"] = bool(config.get("paused"))
+        store.data["locked"] = bool(config.get("locked"))
+        store.data["lock_message"] = config.get("lock_message") or ""
+        store.data["phone_limit_minutes"] = int(config.get("phone_limit_minutes") or 0)
+        store.data["bedtimes"] = config.get("bedtimes") or []
+        store.data["last_sync"] = time.time()
+        store.data["last_error"] = ""
+        if config.get("name"):
+            store.data["name"] = config["name"]
+    store.save()
+
+
+# ---------------------------------------------------------------------------
+# Horarios y bloqueo
+# ---------------------------------------------------------------------------
+
+def in_bedtime(bedtimes):
+    now = datetime.now()
+    weekday = (now.weekday() + 1) % 7  # 0 = domingo, igual que el telefono
+    clock = now.strftime("%H:%M")
+
+    for item in bedtimes or []:
+        if not item.get("enabled", True):
+            continue
+        days = item.get("days") or []
+        start = item.get("start") or "00:00"
+        end = item.get("end") or "00:00"
+        if start <= end:
+            if weekday in days and start <= clock < end:
+                return True
+        else:
+            # Cruza la medianoche: el dia que cuenta es el de la hora de inicio.
+            if clock >= start and weekday in days:
+                return True
+            if clock < end and ((weekday - 1) % 7) in days:
+                return True
+    return False
+
+
+def block_reason(store):
+    with store.lock:
+        data = dict(store.data)
+
+    if not data.get("paired"):
+        return None
+    if data.get("grace_until", 0) > time.time():
+        return None
+    if data.get("locked"):
+        return data.get("lock_message") or "El equipo fue bloqueado desde el panel."
+    if data.get("paused"):
+        return None
+    if in_bedtime(data.get("bedtimes")):
+        return "Es hora de descansar. El equipo se desbloquea cuando termine el horario."
+    limit = int(data.get("phone_limit_minutes") or 0)
+    if limit > 0 and int(data.get("seconds") or 0) >= limit * 60:
+        return "Se acabó el tiempo de uso de hoy."
+    return None
+
+
+# ---------------------------------------------------------------------------
+# PIN
+# ---------------------------------------------------------------------------
+
+def make_pin(pin, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, 120_000)
+    return salt.hex(), digest.hex()
+
+
+def check_pin(store, pin):
+    salt_hex = store.get("pin_salt") or ""
+    hash_hex = store.get("pin_hash") or ""
+    if not salt_hex or not hash_hex:
+        return False
+    try:
+        salt = bytes.fromhex(salt_hex)
+    except ValueError:
+        return False
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, 120_000)
+    return hmac.compare_digest(digest.hex(), hash_hex)
+
+
+def valid_pin(pin):
+    return pin.isdigit() and 4 <= len(pin) <= 8
+
+
+# ---------------------------------------------------------------------------
+# Arranque automatico
+# ---------------------------------------------------------------------------
+
+def exe_command():
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}" --run'
+    pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if not os.path.exists(pythonw):
+        pythonw = sys.executable
+    script = os.path.abspath(__file__)
+    return f'"{pythonw}" "{script}" --run'
+
+
+def install_autostart():
+    import winreg
+
+    command = exe_command()
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+            0,
+            winreg.KEY_SET_VALUE,
+        ) as key:
+            winreg.SetValueEx(key, RUN_KEY, 0, winreg.REG_SZ, command)
+    except OSError as exc:
+        log(f"no se pudo crear el arranque automatico: {exc}")
+
+    try:
+        subprocess.run(
+            [
+                "schtasks", "/create", "/f", "/sc", "minute", "/mo", "1",
+                "/tn", TASK_NAME, "/tr", command,
+            ],
+            capture_output=True,
+            timeout=30,
+            creationflags=0x08000000,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log(f"no se pudo crear la tarea de vigilancia: {exc}")
+
+
+def remove_autostart():
+    import winreg
+
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+            0,
+            winreg.KEY_SET_VALUE,
+        ) as key:
+            winreg.DeleteValue(key, RUN_KEY)
+    except OSError:
+        pass
+    try:
+        subprocess.run(
+            ["schtasks", "/delete", "/f", "/tn", TASK_NAME],
+            capture_output=True,
+            timeout=30,
+            creationflags=0x08000000,
+        )
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Hilos de fondo
+# ---------------------------------------------------------------------------
+
+def clock_loop(store):
+    last_save = time.time()
+    while True:
+        time.sleep(5)
+        today = date.today().isoformat()
+        with store.lock:
+            if store.data["day"] != today:
+                store.data["day"] = today
+                store.data["seconds"] = 0
+        if STATE["blocked"] or not session_active():
+            continue
+        with store.lock:
+            store.data["seconds"] = int(store.data["seconds"]) + 5
+        if time.time() - last_save >= 20:
+            store.save()
+            last_save = time.time()
+
+
+def sync_loop(store):
+    while True:
+        if store.get("paired"):
+            try:
+                sync_once(store)
+            except Exception as exc:  # noqa: BLE001
+                message = str(exc)[:200]
+                if store.get("last_error") != message:
+                    log(f"sync: {message}")
+                    store.update(last_error=message)
+                    store.save()
+        time.sleep(60)
+
+
+# ---------------------------------------------------------------------------
+# Ventana de bloqueo
+# ---------------------------------------------------------------------------
+
+class BlockWindow:
+    def __init__(self, app, reason):
+        self.app = app
+        self.store = app.store
+        self.attempts = 0
+        self.paused_until = 0
+
+        win = tk.Toplevel(app.root)
+        self.win = win
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.configure(bg="#0b1a16")
+        width = win.winfo_screenwidth()
+        height = win.winfo_screenheight()
+        win.geometry(f"{width}x{height}+0+0")
+        win.protocol("WM_DELETE_WINDOW", lambda: None)
+        win.bind("<Alt-F4>", lambda event: "break")
+        win.bind("<Escape>", lambda event: "break")
+        win.bind("<Button-1>", lambda event: self.entry.focus_set())
+
+        box = tk.Frame(win, bg="#0b1a16")
+        box.place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(
+            box, text="Control Parental", bg="#0b1a16", fg="#7dd3b0",
+            font=("Segoe UI", 16, "bold"),
+        ).pack(pady=(0, 18))
+
+        tk.Label(
+            box, text=reason, bg="#0b1a16", fg="#ffffff",
+            font=("Segoe UI", 26, "bold"), wraplength=900, justify="center",
+        ).pack(pady=(0, 10))
+
+        used = int(self.store.get("seconds") or 0)
+        limit = int(self.store.get("phone_limit_minutes") or 0)
+        if limit > 0:
+            detail = f"Hoy usó {used // 3600} h {(used % 3600) // 60} min de {limit} min."
+        else:
+            detail = "Pide el PIN a tu papá o mamá para seguir usando la PC."
+        tk.Label(
+            box, text=detail, bg="#0b1a16", fg="#9fb3ab",
+            font=("Segoe UI", 14),
+        ).pack(pady=(0, 28))
+
+        tk.Label(
+            box, text="PIN del padre", bg="#0b1a16", fg="#cfe3d9",
+            font=("Segoe UI", 12),
+        ).pack(pady=(0, 6))
+
+        self.entry = tk.Entry(
+            box, show="\u2022", justify="center", width=10,
+            font=("Segoe UI", 24), relief="flat", bg="#132a24", fg="#ffffff",
+            insertbackground="#ffffff",
+        )
+        self.entry.pack(ipady=6, pady=(0, 10))
+        self.entry.bind("<Return>", lambda event: self.try_unlock())
+
+        tk.Button(
+            box, text="Desbloquear", command=self.try_unlock,
+            font=("Segoe UI", 13, "bold"), bg="#1e6f5c", fg="#ffffff",
+            activebackground="#185a4a", activeforeground="#ffffff",
+            relief="flat", padx=28, pady=8, cursor="hand2",
+        ).pack()
+
+        self.error = tk.Label(
+            box, text="", bg="#0b1a16", fg="#ff9a8a", font=("Segoe UI", 11),
+        )
+        self.error.pack(pady=(12, 0))
+
+        win.after(50, self.focus)
+        win.after(800, self.keep_on_top)
+
+    def focus(self):
+        try:
+            self.win.lift()
+            force_foreground(self.win.winfo_id())
+            self.win.focus_force()
+            self.entry.focus_set()
+        except tk.TclError:
+            pass
+
+    def keep_on_top(self):
+        try:
+            if not self.win.winfo_exists():
+                return
+            self.win.attributes("-topmost", True)
+            self.win.lift()
+            force_foreground(self.win.winfo_id())
+        except tk.TclError:
+            return
+        self.win.after(800, self.keep_on_top)
+
+    def try_unlock(self):
+        if time.time() < self.paused_until:
+            return
+        pin = self.entry.get().strip()
+        self.entry.delete(0, "end")
+        if check_pin(self.store, pin):
+            until = time.time() + GRACE_MINUTES * 60
+            self.store.update(grace_until=until)
+            self.store.save()
+            log(f"desbloqueado con PIN hasta {datetime.fromtimestamp(until):%H:%M}")
+            self.app.clear_block()
+            return
+
+        self.attempts += 1
+        left = 5 - (self.attempts % 5)
+        if self.attempts % 5 == 0:
+            self.paused_until = time.time() + 60
+            self.error.config(text="Demasiados intentos. Espera 1 minuto.")
+        else:
+            self.error.config(text=f"PIN incorrecto. Te quedan {left} intentos.")
+
+    def close(self):
+        try:
+            self.win.grab_release()
+            self.win.destroy()
+        except tk.TclError:
+            pass
+
+
+# ---------------------------------------------------------------------------
+# Ventana de configuracion
+# ---------------------------------------------------------------------------
+
+class SetupWindow:
+    def __init__(self, app):
+        self.app = app
+        self.store = app.store
+        self.busy = False
+
+        win = tk.Toplevel(app.root)
+        self.win = win
+        win.title("Control Parental - Configurar PC")
+        win.configure(bg="#f6faf8")
+        win.resizable(False, False)
+        win.attributes("-topmost", True)
+
+        pad = {"padx": 26}
+        tk.Label(
+            win, text="Control Parental", bg="#f6faf8", fg="#1e6f5c",
+            font=("Segoe UI", 18, "bold"),
+        ).pack(pady=(22, 2), **pad)
+        tk.Label(
+            win, text="Configura esta PC para controlar su tiempo de uso.",
+            bg="#f6faf8", fg="#4b635b", font=("Segoe UI", 10),
+        ).pack(pady=(0, 16), **pad)
+
+        form = tk.Frame(win, bg="#f6faf8")
+        form.pack(padx=26, fill="x")
+
+        self.name = self.field(form, "Nombre del equipo", self.store.get("name") or _platform.node())
+        self.code = self.field(form, "Código del panel", "", hint="8 caracteres que genera el panel")
+        self.pin = self.field(form, "PIN del padre", "", secret=True, hint="4 a 8 números")
+        self.pin2 = self.field(form, "Repetir PIN", "", secret=True)
+
+        self.status = tk.Label(
+            form, text="", bg="#f6faf8", fg="#a33b3b", font=("Segoe UI", 10),
+            wraplength=360, justify="left",
+        )
+        self.status.pack(fill="x", pady=(4, 8))
+
+        self.button = tk.Button(
+            form, text="Vincular equipo" if not self.store.get("paired") else "Guardar cambios",
+            command=self.submit, font=("Segoe UI", 12, "bold"),
+            bg="#1e6f5c", fg="#ffffff", activebackground="#185a4a",
+            activeforeground="#ffffff", relief="flat", pady=9, cursor="hand2",
+        )
+        self.button.pack(fill="x")
+
+        self.info = tk.Label(
+            win, text=self.status_text(), bg="#f6faf8", fg="#4b635b",
+            font=("Segoe UI", 9), wraplength=360, justify="left",
+        )
+        self.info.pack(padx=26, pady=(14, 4), fill="x")
+
+        tk.Button(
+            win, text="Cerrar", command=self.close, font=("Segoe UI", 10),
+            bg="#f6faf8", fg="#4b635b", relief="flat", cursor="hand2",
+        ).pack(pady=(0, 16))
+
+        win.update_idletasks()
+        x = (win.winfo_screenwidth() - win.winfo_width()) // 2
+        y = (win.winfo_screenheight() - win.winfo_height()) // 3
+        win.geometry(f"+{max(0, x)}+{max(0, y)}")
+        win.after(100, lambda: self.name.focus_set())
+
+    def field(self, parent, label, value, secret=False, hint=""):
+        tk.Label(
+            parent, text=label, bg="#f6faf8", fg="#2c3e38",
+            font=("Segoe UI", 10, "bold"), anchor="w",
+        ).pack(fill="x", pady=(6, 2))
+        entry = tk.Entry(
+            parent, font=("Segoe UI", 12), show="\u2022" if secret else "",
+            relief="solid", bd=1, bg="#ffffff", fg="#12221d",
+        )
+        entry.insert(0, value)
+        entry.pack(fill="x", ipady=5)
+        if hint:
+            tk.Label(
+                parent, text=hint, bg="#f6faf8", fg="#7a8f87",
+                font=("Segoe UI", 8), anchor="w",
+            ).pack(fill="x")
+        return entry
+
+    def status_text(self):
+        if self.store.get("paired"):
+            last = self.store.get("last_sync") or 0
+            when = datetime.fromtimestamp(last).strftime("%d/%m %H:%M") if last else "todavía no"
+            error = self.store.get("last_error")
+            text = f"Equipo vinculado. Última sincronización: {when}."
+            if error:
+                text += f"\nÚltimo error: {error}"
+            return text
+        return "Aún no está vinculado. Genera un código en el panel del padre y escríbelo aquí."
+
+    def submit(self):
+        if self.busy:
+            return
+        name = self.name.get().strip()
+        code = self.code.get().strip().upper()
+        pin = self.pin.get().strip()
+        pin2 = self.pin2.get().strip()
+
+        if not name:
+            return self.fail("Escribe un nombre para el equipo.")
+        if pin or pin2:
+            if not valid_pin(pin):
+                return self.fail("El PIN debe tener de 4 a 8 numeros.")
+            if pin != pin2:
+                return self.fail("Los dos PIN no coinciden.")
+
+        paired = self.store.get("paired")
+        if not paired and not code:
+            return self.fail("Escribe el código que generó el panel.")
+        if not pin and not paired:
+            return self.fail("Elige un PIN para el padre.")
+
+        self.busy = True
+        self.button.config(state="disabled", text="Guardando...")
+        self.status.config(text="")
+
+        if pin:
+            salt_hex, hash_hex = make_pin(pin)
+            self.store.update(pin_salt=salt_hex, pin_hash=hash_hex)
+
+        if code:
+            threading.Thread(
+                target=self.do_pair, args=(code, name), daemon=True
+            ).start()
+        else:
+            self.store.update(name=name)
+            self.store.save()
+            self.done("Cambios guardados.")
+
+    def do_pair(self, code, name):
+        try:
+            token, device_id, device_name = pair_device(code, name)
+        except Exception as exc:  # noqa: BLE001
+            self.app.root.after(0, lambda: self.pair_failed(str(exc)))
+            return
+        self.store.update(
+            paired=True,
+            token=token,
+            device_id=device_id,
+            name=device_name,
+            last_error="",
+        )
+        self.store.save()
+        install_autostart()
+        self.app.root.after(0, lambda: self.done("Equipo vinculado. El control ya está activo."))
+
+    def pair_failed(self, message):
+        self.busy = False
+        self.button.config(state="normal", text="Vincular equipo")
+        if "invalid_code" in message:
+            message = "El código no existe o ya venció. Genera uno nuevo en el panel."
+        elif "sin conexion" in message:
+            message = "No hay conexión a internet. Revisa la red e intenta otra vez."
+        self.fail(message)
+
+    def done(self, message):
+        self.busy = False
+        self.button.config(state="normal", text="Guardar cambios")
+        self.status.config(text=message, fg="#1e6f5c")
+        self.info.config(text=self.status_text())
+        self.code.delete(0, "end")
+        self.pin.delete(0, "end")
+        self.pin2.delete(0, "end")
+        try:
+            sync_once(self.store)
+        except Exception as exc:  # noqa: BLE001
+            log(f"primer sync: {exc}")
+
+    def fail(self, message):
+        self.status.config(text=message, fg="#a33b3b")
+
+    def close(self):
+        self.app.setup_win = None
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass
+
+
+# ---------------------------------------------------------------------------
+# Aplicacion
+# ---------------------------------------------------------------------------
+
+class AgentApp:
+    def __init__(self, store, show_setup=False):
+        self.store = store
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.root.title(APP_TITLE)
+        self.block = None
+        self.setup_win = None
+        if show_setup or not store.get("paired"):
+            self.root.after(200, self.open_setup)
+        self.root.after(1000, self.tick)
+
+    def tick(self):
+        try:
+            if os.path.exists(SETUP_FLAG):
+                try:
+                    os.remove(SETUP_FLAG)
+                except OSError:
+                    pass
+                self.open_setup()
+
+            reason = block_reason(self.store)
+            if reason and self.block is None:
+                self.block = BlockWindow(self, reason)
+                STATE["blocked"] = True
+            elif not reason and self.block is not None:
+                self.clear_block()
+            elif self.block is not None:
+                try:
+                    self.block.win.lift()
+                except tk.TclError:
+                    pass
+        except Exception as exc:  # noqa: BLE001
+            log(f"tick: {exc}")
+        finally:
+            self.root.after(1000, self.tick)
+
+    def clear_block(self):
+        STATE["blocked"] = False
+        if self.block is not None:
+            self.block.close()
+            self.block = None
+
+    def open_setup(self):
+        if self.setup_win is not None:
+            try:
+                self.setup_win.win.lift()
+                self.setup_win.win.focus_force()
+                return
+            except tk.TclError:
+                self.setup_win = None
+        self.setup_win = SetupWindow(self)
+
+
+# ---------------------------------------------------------------------------
+# Arranque
+# ---------------------------------------------------------------------------
+
+_mutex_handle = None
+
+
+def already_running():
+    global _mutex_handle
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    _mutex_handle = kernel32.CreateMutexW(None, False, "Local\\ControlParentalPC")
+    return ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+
+
+def main():
+    os.makedirs(BASE_DIR, exist_ok=True)
+    args = [arg.lower() for arg in sys.argv[1:]]
+
+    if "--uninstall" in args:
+        remove_autostart()
+        log("desinstalado el arranque automatico")
+        return
+
+    if "--selftest" in args:
+        root = tk.Tk()
+        root.withdraw()
+        root.update()
+        root.destroy()
+        log("selftest ok")
+        return
+
+    if already_running():
+        if "--setup" in args:
+            try:
+                with open(SETUP_FLAG, "w", encoding="utf-8") as fh:
+                    fh.write("1")
+            except OSError:
+                pass
+        return
+
+    store = Store()
+    log("agente iniciado")
+
+    app = AgentApp(store, show_setup="--setup" in args)
+
+    threading.Thread(target=clock_loop, args=(store,), daemon=True).start()
+    threading.Thread(target=sync_loop, args=(store,), daemon=True).start()
+
+    app.root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

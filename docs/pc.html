@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1e6f5c" />
+  <title>Control Parental para Windows</title>
+  <link rel="stylesheet" href="./style.css" />
+  <style>
+    .doc { max-width: 860px; margin: 0 auto; padding: 28px 22px 60px; }
+    .doc h1 { font-size: 28px; margin: 18px 0 8px; }
+    .doc h2 { font-size: 19px; margin: 30px 0 10px; }
+    .doc p, .doc li { font-size: 16px; line-height: 1.6; color: #2c3e38; }
+    .doc ul, .doc ol { padding-left: 22px; }
+    .doc li { margin: 6px 0; }
+    .back { color: var(--brand-dark); font-weight: 600; text-decoration: none; font-size: 15px; }
+    .lead { color: var(--muted); font-size: 17px; }
+    .download {
+      display: inline-block;
+      margin: 18px 0 6px;
+      background: var(--brand);
+      color: #fff;
+      font-weight: 700;
+      font-size: 17px;
+      padding: 14px 26px;
+      border-radius: 12px;
+      text-decoration: none;
+      box-shadow: 0 3px 12px rgba(30, 111, 92, .25);
+    }
+    .download:hover { background: var(--brand-dark); }
+    .note {
+      background: #f3f8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 18px 0;
+    }
+    .note p { margin: 0; font-size: 15px; }
+    .steps { counter-reset: step; list-style: none; padding-left: 0; }
+    .steps > li {
+      counter-increment: step;
+      position: relative;
+      padding-left: 44px;
+      margin: 14px 0;
+    }
+    .steps > li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #fff;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <main class="doc">
+    <a class="back" href="./">← Volver al panel</a>
+
+    <h1>Control Parental para Windows</h1>
+    <p class="lead">
+      Cuenta el tiempo de uso de la PC y la bloquea cuando se acaba el tiempo o llega el
+      horario de descanso, igual que en el teléfono. Se controla desde el mismo panel.
+    </p>
+
+    <a class="download"
+       href="https://github.com/Davisday13/parental-control/releases/download/pc-v1.0.0/ControlParentalPC.exe">
+      Descargar ControlParentalPC.exe
+    </a>
+    <p class="muted small">Windows 10 u 11 · no requiere instalar nada más.</p>
+
+    <h2>Cómo instalarlo</h2>
+    <ol class="steps">
+      <li>
+        En el panel, escribe un nombre (por ejemplo <strong>PC de Alejo</strong>) y pulsa
+        <strong>Generar código</strong>. Apunta el código de 8 caracteres.
+      </li>
+      <li>
+        Descarga el programa en la PC y ábrelo. Si Windows muestra un aviso de SmartScreen,
+        pulsa <strong>Más información → Ejecutar de todas formas</strong>.
+      </li>
+      <li>
+        Escribe el nombre del equipo, el código del panel y un PIN de 4 a 8 números
+        (el PIN es solo tuyo: sirve para desbloquear la PC). Pulsa <strong>Vincular equipo</strong>.
+      </li>
+      <li>
+        Listo. El programa arranca solo con Windows, se sincroniza cada minuto y vuelve a
+        abrirse si alguien lo cierra.
+      </li>
+    </ol>
+
+    <h2>Para que no lo pueda desactivar</h2>
+    <p>
+      El niño debe usar una <strong>cuenta de Windows que no sea administrador</strong>. Con una
+      cuenta normal no puede desinstalar el programa ni cambiar la configuración del sistema.
+      Si usa la misma cuenta que tú (administrador), podría cerrarlo desde el Administrador
+      de tareas.
+    </p>
+
+    <div class="note">
+      <p>
+        <strong>Importante:</strong> después de instalar o actualizar, el control sigue
+        funcionando aunque cierres la ventana: queda en segundo plano. Para abrir la
+        configuración, ejecuta de nuevo el programa con
+        <strong>ControlParentalPC.exe --setup</strong>.
+      </p>
+    </div>
+
+    <h2>Qué hace y qué no</h2>
+    <ul>
+      <li>Cuenta solo el tiempo con la sesión abierta y con actividad reciente.</li>
+      <li>Bloquea a pantalla completa con un mensaje y pide tu PIN para dar 15 minutos más.</li>
+      <li>Aplica el límite diario, el horario de descanso, la pausa y el bloqueo del panel.</li>
+      <li>No guarda teclas, capturas, mensajes ni contenido de la pantalla.</li>
+    </ul>
+
+    <p class="muted small" style="margin-top: 30px">
+      ¿Problemas? Revisa el archivo
+      <strong>%LOCALAPPDATA%\ControlParentalPC\agent.log</strong> en la PC.
+    </p>
+  </main>
+</body>
+</html>

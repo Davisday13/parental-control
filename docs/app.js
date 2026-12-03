@@ -265,11 +265,19 @@
       ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
       : "Todavía no se ha conectado";
     $("pauseBtn").textContent = device.paused ? "Reanudar control" : "Pausar control";
-    $("lockDeviceBtn").textContent = device.locked ? "Desbloquear teléfono" : "Bloquear teléfono";
+
+    const isPc = device.platform === "windows";
+    $("lockDeviceBtn").textContent = isPc
+      ? (device.locked ? "Desbloquear equipo" : "Bloquear equipo")
+      : (device.locked ? "Desbloquear teléfono" : "Bloquear teléfono");
     $("lockDeviceBtn").classList.toggle("danger", !!device.locked);
+    $("appsCard").classList.toggle("hidden", isPc);
+    $("phoneCardTitle").textContent = isPc
+      ? "Tiempo total de la PC"
+      : "Tiempo total del teléfono";
 
     if (device.locked) {
-      $("deviceMeta").textContent += " · 🔒 Teléfono bloqueado";
+      $("deviceMeta").textContent += isPc ? " · 🔒 Equipo bloqueado" : " · 🔒 Teléfono bloqueado";
     }
 
     renderDevices();

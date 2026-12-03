@@ -6,6 +6,13 @@ android/local.properties
 *.iml
 .idea/
 
+# PC (Windows)
+pc/build/
+pc/dist/
+pc/*.spec
+pc/__pycache__/
+pc/**/__pycache__/
+
 # Sistema
 .DS_Store
 Thumbs.db

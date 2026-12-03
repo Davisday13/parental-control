@@ -64,7 +64,7 @@
     <section id="appView" class="layout hidden">
       <div class="side-col">
         <aside class="sidebar card">
-          <h2>Teléfonos</h2>
+          <h2>Dispositivos</h2>
           <ul id="deviceList" class="device-list"></ul>
 
           <form id="newDeviceForm" class="stack">
@@ -78,10 +78,15 @@
             <button type="button" id="copyCode" class="ghost">Copiar</button>
             <p class="muted small">Vence en 1 hora.</p>
           </div>
+
+          <p class="muted small pc-download">
+            ¿También quieres controlar una PC?
+            <a href="./pc.html">Descargar control para Windows</a>
+          </p>
         </aside>
 
         <div id="phoneCard" class="card phone-card hidden">
-          <h2>Tiempo total del teléfono</h2>
+          <h2 id="phoneCardTitle">Tiempo total del teléfono</h2>
           <p class="phone-left" id="phoneLeft">—</p>
           <p class="muted small" id="phoneLimitMeta"></p>
           <div class="bar phone-bar hidden"><span id="phoneBar" style="width:0%"></span></div>
@@ -110,9 +115,10 @@
 
       <section class="content">
         <div id="emptyState" class="card">
-          <h2>Sin teléfonos todavía</h2>
-          <p>Crea un teléfono, genera un código y escríbelo en la app instalada en el
-             dispositivo de tu hijo.</p>
+          <h2>Sin dispositivos todavía</h2>
+          <p>Crea un teléfono o una PC, genera un código y escríbelo en la app instalada
+             en el dispositivo de tu hijo. Para una PC, descarga el control para Windows
+             con el enlace de la izquierda.</p>
         </div>
 
         <div id="deviceView" class="hidden">
@@ -139,7 +145,7 @@
             <div id="usageList" class="usage-list"></div>
           </div>
 
-          <div class="card apps-card">
+          <div class="card apps-card" id="appsCard">
             <div class="row space-between wrap">
               <h2>Apps y límites de tiempo</h2>
               <span class="muted small" id="appsMeta"></span>

@@ -356,6 +356,10 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .phone-card .phone-limit-row button { flex: none; padding: 8px 12px; font-size: 13px; }
 .phone-card > p.small:last-child { margin: 8px 0 0; }
 
+/* Enlace al control de la PC */
+.pc-download { margin: 12px 0 0; line-height: 1.45; }
+.pc-download a { color: var(--brand-dark); font-weight: 600; }
+
 /* El horario va compacto en la columna izquierda. */
 .bed-card { padding: 14px; }
 .bed-card h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
