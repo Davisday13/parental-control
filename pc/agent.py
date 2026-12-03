@@ -21,6 +21,7 @@ import json
 import os
 import platform as _platform
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -29,6 +30,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import date, datetime
+from xml.sax.saxutils import escape as xml_escape
 
 import tkinter as tk
 from tkinter import font as tkfont
@@ -53,6 +55,7 @@ BASE_DIR = os.path.join(
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 SETUP_FLAG = os.path.join(BASE_DIR, "open_setup.flag")
 LOG_PATH = os.path.join(BASE_DIR, "agent.log")
+INSTALL_EXE = os.path.join(BASE_DIR, "ControlParentalPC.exe")
 
 DEFAULTS = {
     "paired": False,
@@ -389,43 +392,193 @@ def valid_pin(pin):
 # Arranque automatico
 # ---------------------------------------------------------------------------
 
-def exe_command():
+def is_admin():
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def ensure_installed():
+    """Deja una copia fija del programa fuera de Descargas."""
+    if not getattr(sys, "frozen", False):
+        return
+    source = os.path.abspath(sys.executable)
+    if os.path.normcase(source) == os.path.normcase(INSTALL_EXE):
+        return
+    try:
+        os.makedirs(BASE_DIR, exist_ok=True)
+        temporary = INSTALL_EXE + ".new"
+        shutil.copy2(source, temporary)
+        os.replace(temporary, INSTALL_EXE)
+        log(f"copia estable creada en {INSTALL_EXE}")
+    except OSError as exc:
+        log(f"no se pudo crear la copia estable: {exc}")
+
+
+def launch_parts():
+    """Devuelve (ejecutable, argumentos) para el arranque automatico."""
     if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" --run'
+        exe = INSTALL_EXE if os.path.exists(INSTALL_EXE) else os.path.abspath(sys.executable)
+        return exe, "--run"
     pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     if not os.path.exists(pythonw):
         pythonw = sys.executable
-    script = os.path.abspath(__file__)
-    return f'"{pythonw}" "{script}" --run'
+    return pythonw, f'"{os.path.abspath(__file__)}" --run'
+
+
+def exe_command():
+    exe, arguments = launch_parts()
+    return f'"{exe}" {arguments}'
+
+
+def current_sid():
+    try:
+        result = subprocess.run(
+            ["whoami", "/user", "/fo", "csv", "/nh"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=0x08000000,
+        )
+        sid = result.stdout.strip().split(",")[-1].strip().strip('"')
+        if sid.upper().startswith("S-1-"):
+            return sid
+    except Exception:  # noqa: BLE001
+        pass
+    return f'{os.environ.get("USERDOMAIN", "")}\\{os.environ.get("USERNAME", "")}'
+
+
+def task_xml(exe, arguments):
+    sid = xml_escape(current_sid())
+    command = xml_escape(exe)
+    args = xml_escape(arguments)
+    start = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    return f'''<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Author>{sid}</Author>
+    <Description>Control Parental: mantiene abierto el control de tiempo.</Description>
+  </RegistrationInfo>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{sid}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>false</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <Delay>PT10S</Delay>
+      <UserId>{sid}</UserId>
+    </LogonTrigger>
+    <TimeTrigger>
+      <StartBoundary>{start}</StartBoundary>
+      <Enabled>true</Enabled>
+      <Repetition>
+        <Interval>PT1M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+    </TimeTrigger>
+  </Triggers>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{command}</Command>
+      <Arguments>{args}</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+'''
+
+
+def register_task(exe, arguments):
+    xml_path = os.path.join(BASE_DIR, "task.xml")
+    try:
+        os.makedirs(BASE_DIR, exist_ok=True)
+        with open(xml_path, "w", encoding="utf-16") as handle:
+            handle.write(task_xml(exe, arguments))
+        result = subprocess.run(
+            ["schtasks", "/create", "/f", "/tn", TASK_NAME, "/xml", xml_path],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=30,
+            creationflags=0x08000000,
+        )
+        if result.returncode == 0:
+            log("tarea de vigilancia creada")
+            return True
+        log(f"no se pudo crear la tarea XML: {result.stderr.strip()}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"no se pudo crear la tarea XML: {exc}")
+    finally:
+        try:
+            os.remove(xml_path)
+        except OSError:
+            pass
+
+    # Respaldo para equipos donde la tarea XML no se pueda registrar.
+    try:
+        result = subprocess.run(
+            [
+                "schtasks", "/create", "/f", "/sc", "minute", "/mo", "1",
+                "/tn", TASK_NAME, "/tr", f'"{exe}" {arguments}', "/it",
+            ],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=30,
+            creationflags=0x08000000,
+        )
+        if result.returncode == 0:
+            log("tarea de vigilancia creada (modo simple)")
+            return True
+        log(f"no se pudo crear la tarea: {result.stderr.strip()}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"no se pudo crear la tarea: {exc}")
+    return False
 
 
 def install_autostart():
     import winreg
 
-    command = exe_command()
+    ensure_installed()
+    exe, arguments = launch_parts()
+    command = f'"{exe}" {arguments}'
+
     try:
-        with winreg.OpenKey(
+        with winreg.CreateKeyEx(
             winreg.HKEY_CURRENT_USER,
             r"Software\Microsoft\Windows\CurrentVersion\Run",
             0,
             winreg.KEY_SET_VALUE,
         ) as key:
             winreg.SetValueEx(key, RUN_KEY, 0, winreg.REG_SZ, command)
+        log("arranque automatico registrado")
     except OSError as exc:
         log(f"no se pudo crear el arranque automatico: {exc}")
 
-    try:
-        subprocess.run(
-            [
-                "schtasks", "/create", "/f", "/sc", "minute", "/mo", "1",
-                "/tn", TASK_NAME, "/tr", command,
-            ],
-            capture_output=True,
-            timeout=30,
-            creationflags=0x08000000,
-        )
-    except Exception as exc:  # noqa: BLE001
-        log(f"no se pudo crear la tarea de vigilancia: {exc}")
+    register_task(exe, arguments)
 
 
 def remove_autostart():
@@ -448,8 +601,36 @@ def remove_autostart():
             timeout=30,
             creationflags=0x08000000,
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         pass
+
+
+def protection_status():
+    import winreg
+
+    run_ok = False
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, RUN_KEY)
+            run_ok = bool(value)
+    except OSError:
+        pass
+
+    task_ok = False
+    try:
+        result = subprocess.run(
+            ["schtasks", "/query", "/tn", TASK_NAME],
+            capture_output=True,
+            timeout=15,
+            creationflags=0x08000000,
+        )
+        task_ok = result.returncode == 0
+    except Exception:  # noqa: BLE001
+        pass
+    return run_ok, task_ok
 
 
 # ---------------------------------------------------------------------------
@@ -563,6 +744,10 @@ class BlockWindow:
 
         win.after(50, self.focus)
         win.after(800, self.keep_on_top)
+        try:
+            win.grab_set_global()
+        except tk.TclError:
+            pass
 
     def focus(self):
         try:
@@ -634,11 +819,22 @@ class SetupWindow:
         tk.Label(
             win, text="Control Parental", bg="#f6faf8", fg="#1e6f5c",
             font=("Segoe UI", 18, "bold"),
-        ).pack(pady=(22, 2), **pad)
+        ).pack(pady=(16, 2), **pad)
         tk.Label(
             win, text="Configura esta PC para controlar su tiempo de uso.",
             bg="#f6faf8", fg="#4b635b", font=("Segoe UI", 10),
-        ).pack(pady=(0, 16), **pad)
+        ).pack(pady=(0, 10), **pad)
+
+        if is_admin():
+            tk.Label(
+                win,
+                text=(
+                    "Estás en una cuenta de administrador. Para que el niño no "
+                    "pueda cerrar el control, instálalo dentro de la cuenta del niño."
+                ),
+                bg="#fff4e5", fg="#8a5a00", font=("Segoe UI", 9),
+                wraplength=360, justify="left", padx=10, pady=8,
+            ).pack(padx=26, pady=(0, 12), fill="x")
 
         form = tk.Frame(win, bg="#f6faf8")
         form.pack(padx=26, fill="x")
@@ -648,18 +844,24 @@ class SetupWindow:
         self.pin = self.field(form, "PIN del padre", "", secret=True, hint="4 a 8 números")
         self.pin2 = self.field(form, "Repetir PIN", "", secret=True)
 
+        self.current_pin = None
+        if self.store.get("paired"):
+            self.current_pin = self.field(
+                form, "PIN actual (solo para cambiar el PIN)", "", secret=True
+            )
+
         self.status = tk.Label(
             form, text="", bg="#f6faf8", fg="#a33b3b", font=("Segoe UI", 10),
             wraplength=360, justify="left",
         )
-        self.status.pack(fill="x", pady=(4, 8))
+        self.status.pack(fill="x", pady=(2, 4))
 
         self.button = tk.Button(
             form, text="Vincular equipo" if not self.store.get("paired") else "Guardar cambios",
             command=self.submit, font=("Segoe UI", 12, "bold"),
             bg="#1e6f5c", fg="#ffffff", activebackground="#185a4a",
             activeforeground="#ffffff", disabledforeground="#ffffff",
-            relief="flat", pady=9, cursor="hand2",
+            relief="flat", pady=7, cursor="hand2",
         )
         self.button.pack(fill="x")
 
@@ -667,12 +869,27 @@ class SetupWindow:
             win, text=self.status_text(), bg="#f6faf8", fg="#4b635b",
             font=("Segoe UI", 9), wraplength=360, justify="left",
         )
-        self.info.pack(padx=26, pady=(14, 4), fill="x")
+        self.info.pack(padx=26, pady=(10, 2), fill="x")
+
+        self.protect = tk.Label(
+            win, text=self.protection_text(), bg="#f6faf8", fg="#4b635b",
+            font=("Segoe UI", 9), wraplength=360, justify="left",
+        )
+        self.protect.pack(padx=26, pady=(2, 1), fill="x")
+
+        self.repair_btn = tk.Button(
+            win, text="Reparar protección", command=self.repair,
+            font=("Segoe UI", 10), bg="#e8f3ee", fg="#1e6f5c",
+            activebackground="#d7ebe2", activeforeground="#1e6f5c",
+            disabledforeground="#9fb3ab", relief="flat", cursor="hand2", pady=3,
+            state="normal" if self.store.get("paired") else "disabled",
+        )
+        self.repair_btn.pack(pady=(1, 0))
 
         tk.Button(
             win, text="Cerrar", command=self.close, font=("Segoe UI", 10),
             bg="#f6faf8", fg="#4b635b", relief="flat", cursor="hand2",
-        ).pack(pady=(0, 16))
+        ).pack(pady=(0, 10))
 
         win.update_idletasks()
         x = (win.winfo_screenwidth() - win.winfo_width()) // 2
@@ -684,13 +901,13 @@ class SetupWindow:
         tk.Label(
             parent, text=label, bg="#f6faf8", fg="#2c3e38",
             font=("Segoe UI", 10, "bold"), anchor="w",
-        ).pack(fill="x", pady=(6, 2))
+        ).pack(fill="x", pady=(4, 1))
         entry = tk.Entry(
             parent, font=("Segoe UI", 12), show="\u2022" if secret else "",
             relief="solid", bd=1, bg="#ffffff", fg="#12221d",
         )
         entry.insert(0, value)
-        entry.pack(fill="x", ipady=5)
+        entry.pack(fill="x", ipady=3)
         if hint:
             tk.Label(
                 parent, text=hint, bg="#f6faf8", fg="#7a8f87",
@@ -709,6 +926,26 @@ class SetupWindow:
             return text
         return "Aún no está vinculado. Genera un código en el panel del padre y escríbelo aquí."
 
+    def protection_text(self):
+        if not self.store.get("paired"):
+            return "Protección: se activa al vincular el equipo."
+        run_ok, task_ok = protection_status()
+        text = (
+            "Protección: arranque automático "
+            + ("sí" if run_ok else "NO")
+            + " · tarea de vigilancia "
+            + ("sí" if task_ok else "NO")
+            + "."
+        )
+        if not (run_ok and task_ok):
+            text += "\nPulsa Reparar protección."
+        return text
+
+    def repair(self):
+        install_autostart()
+        self.protect.config(text=self.protection_text())
+        self.status.config(text="Protección revisada.", fg="#1e6f5c")
+
     def submit(self):
         if self.busy:
             return
@@ -726,6 +963,10 @@ class SetupWindow:
                 return self.fail("Los dos PIN no coinciden.")
 
         paired = self.store.get("paired")
+        if paired and (code or pin or pin2):
+            current = self.current_pin.get().strip() if self.current_pin else ""
+            if not check_pin(self.store, current):
+                return self.fail("Escribe el PIN actual para cambiar el PIN o volver a vincular.")
         if not paired and not code:
             return self.fail("Escribe el código que generó el panel.")
         if not pin and not paired:
@@ -783,9 +1024,13 @@ class SetupWindow:
         self.button.config(text="Guardar cambios")
         self.status.config(text=message, fg="#1e6f5c")
         self.info.config(text=self.status_text())
+        self.protect.config(text=self.protection_text())
+        self.repair_btn.config(state="normal")
         self.code.delete(0, "end")
         self.pin.delete(0, "end")
         self.pin2.delete(0, "end")
+        if self.current_pin:
+            self.current_pin.delete(0, "end")
         try:
             sync_once(self.store)
         except Exception as exc:  # noqa: BLE001
@@ -814,7 +1059,7 @@ class AgentApp:
         self.root.title(APP_TITLE)
         self.block = None
         self.setup_win = None
-        if show_setup or not store.get("paired"):
+        if show_setup:
             self.root.after(200, self.open_setup)
         self.root.after(1000, self.tick)
 
@@ -901,10 +1146,14 @@ def main():
                 pass
         return
 
+    ensure_installed()
     store = Store()
-    log("agente iniciado")
+    log(f"agente iniciado usuario={os.environ.get('USERNAME', '')} admin={is_admin()}")
+    if "--run" in args and not store.get("paired"):
+        log("iniciado sin vincular; no hay control hasta vincular")
 
-    app = AgentApp(store, show_setup="--setup" in args)
+    show_setup = "--setup" in args or (not store.get("paired") and "--run" not in args)
+    app = AgentApp(store, show_setup=show_setup)
 
     threading.Thread(target=clock_loop, args=(store,), daemon=True).start()
     threading.Thread(target=sync_loop, args=(store,), daemon=True).start()

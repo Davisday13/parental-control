@@ -229,7 +229,8 @@ parental\android\app\build\outputs\apk\debug\app-debug.apk
 El panel también puede controlar el tiempo de una PC con Windows 10 u 11:
 
 1. En el panel, escribe el nombre de la PC y pulsa **Generar código**.
-2. En la PC, descarga `ControlParentalPC.exe` desde
+2. Inicia sesión en la PC con la **cuenta del niño** (no con tu cuenta de
+   administrador). Descarga `ControlParentalPC.exe` desde
    <https://github.com/Davisday13/parental-control/releases> y ábrelo.
 3. Escribe el nombre, el código y un PIN de 4 a 8 números. Pulsa **Vincular equipo**.
 4. El programa arranca solo con Windows, se sincroniza cada minuto y vuelve a
@@ -241,9 +242,22 @@ se quita con el PIN del padre (da 15 minutos de gracia).
 
 > El niño debe usar una **cuenta de Windows que no sea administrador**. Con una
 > cuenta normal no puede desinstalarlo; con una de administrador sí podría
-> cerrarlo desde el Administrador de tareas.
+> cerrarlo desde el Administrador de tareas. El programa se instala **por cuenta
+> de Windows**: si lo instalas en tu cuenta, no controla la cuenta del niño.
 
-Para abrir la configuración: `ControlParentalPC.exe --setup`.
+> **Falso positivo de Windows Defender.** Defender puede detectar el programa
+> como `Trojan:Win32/Commando` porque crea una tarea de inicio automático. No es
+> un virus. Hay que restaurarlo, permitirlo y agregar una exclusión de carpeta
+> para `%LOCALAPPDATA%\ControlParentalPC` (ver la guía de `docs/pc.html`). Si
+> Defender lo borra, el control deja de funcionar.
+
+La pantalla de bloqueo aparece **al entrar a la cuenta del niño**. Windows no
+permite que un programa normal dibuje sobre la pantalla de inicio de sesión
+(la de **Usuarios**); desde ahí no se puede usar la PC y, al volver a entrar,
+el bloqueo sigue.
+
+Para abrir la configuración: `ControlParentalPC.exe --setup` (incluye **Reparar
+protección** para volver a crear el arranque automático y la tarea).
 Para quitarlo: `ControlParentalPC.exe --uninstall` y borra la carpeta
 `%LOCALAPPDATA%\ControlParentalPC`.
 

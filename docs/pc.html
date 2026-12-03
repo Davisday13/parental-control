@@ -71,7 +71,7 @@
     </p>
 
     <a class="download"
-       href="https://github.com/Davisday13/parental-control/releases/download/pc-v1.0.1/ControlParentalPC.exe">
+       href="https://github.com/Davisday13/parental-control/releases/download/pc-v1.0.2/ControlParentalPC.exe">
       Descargar ControlParentalPC.exe
     </a>
     <p class="muted small">Windows 10 u 11 · no requiere instalar nada más.</p>
@@ -83,8 +83,9 @@
         <strong>Generar código</strong>. Apunta el código de 8 caracteres.
       </li>
       <li>
-        Descarga el programa en la PC y ábrelo. Si Windows muestra un aviso de SmartScreen,
-        pulsa <strong>Más información → Ejecutar de todas formas</strong>.
+        Inicia sesión en la PC con la <strong>cuenta del niño</strong> (no con tu cuenta de
+        administrador). Descarga el programa y ábrelo. Si Windows muestra un aviso de
+        SmartScreen, pulsa <strong>Más información → Ejecutar de todas formas</strong>.
       </li>
       <li>
         Escribe el nombre del equipo, el código del panel y un PIN de 4 a 8 números
@@ -95,6 +96,14 @@
         abrirse si alguien lo cierra.
       </li>
     </ol>
+
+    <div class="note">
+      <p>
+        <strong>Importante:</strong> el programa se instala por cuenta de Windows. Si lo
+        instalas en tu cuenta de administrador, solo controla esa cuenta, no la del niño.
+        Instálalo y vincúlalo dentro de la cuenta que usa el niño.
+      </p>
+    </div>
 
     <h2>Para que no lo pueda desactivar</h2>
     <p>
@@ -109,9 +118,56 @@
         <strong>Importante:</strong> después de instalar o actualizar, el control sigue
         funcionando aunque cierres la ventana: queda en segundo plano. Para abrir la
         configuración, ejecuta de nuevo el programa con
-        <strong>ControlParentalPC.exe --setup</strong>.
+        <strong>ControlParentalPC.exe --setup</strong> y pulsa
+        <strong>Reparar protección</strong> si el arranque automático aparece en <em>NO</em>.
       </p>
     </div>
+
+    <h2>Si Windows Defender lo bloquea</h2>
+    <p>
+      Es un <strong>falso positivo</strong>. El programa crea una tarea para abrirse solo con
+      Windows y Defender a veces confunde eso con un virus. Si lo borra, el control deja de
+      funcionar. Primero permite el programa y después vuelve a abrirlo.
+    </p>
+    <ol class="steps">
+      <li>
+        Abre <strong>Seguridad de Windows → Protección contra virus y amenazas →
+        Historial de protección</strong>.
+      </li>
+      <li>
+        Busca la detección (por ejemplo <em>Trojan:Win32/Commando</em>), pulsa
+        <strong>Acciones → Restaurar</strong> y luego <strong>Permitir en el dispositivo</strong>.
+      </li>
+      <li>
+        Entra en <strong>Administrar configuración → Exclusiones → Agregar o quitar
+        exclusiones</strong>.
+      </li>
+      <li>
+        Agrega una exclusión de <strong>carpeta</strong> para
+        <code>%LOCALAPPDATA%\ControlParentalPC</code> y otra para la carpeta donde está el
+        programa (por ejemplo <code>Descargas</code>).
+      </li>
+      <li>
+        Vuelve a abrir el programa. Si el archivo ya no está, descárgalo otra vez.
+      </li>
+    </ol>
+    <p class="muted small">
+      Si la cuenta del niño no es administrador, pide a un adulto con cuenta de
+      administrador que agregue las exclusiones.
+    </p>
+
+    <h2>La pantalla de bloqueo</h2>
+    <p>
+      Cuando se acaba el tiempo, el mensaje aparece <strong>apenas el niño entra a su
+      cuenta</strong>. Windows no permite que un programa normal dibuje sobre la pantalla de
+      inicio de sesión (la de <strong>Usuarios</strong>): esa pantalla es del sistema. Desde
+      ahí no se puede usar la PC, y si el niño cierra sesión y vuelve a entrar, el bloqueo
+      aparece otra vez.
+    </p>
+    <p>
+      Si quieres que la PC entre directo a la cuenta del niño y no muestre la pantalla de
+      usuarios, se puede configurar el inicio automático de Windows.
+    </p>
 
     <h2>Qué hace y qué no</h2>
     <ul>

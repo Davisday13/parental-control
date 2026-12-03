@@ -579,13 +579,17 @@
   async function toggleLock() {
     if (!current) return;
 
+    const isPc = current.platform === "windows";
+    const device = isPc ? "la PC" : "el teléfono";
     const goingToLock = !current.locked;
     if (goingToLock) {
-      const ok = confirm(
-        `¿Bloquear el teléfono de ${current.name}?\n\n` +
-        "Se mostrará una pantalla de advertencia y no podrá usar ninguna app " +
-        "(solo llamadas y emergencias). Para desbloquearlo, vuelve aquí."
-      );
+      const detail = isPc
+        ? "Se mostrará una pantalla de bloqueo y no podrá usar la PC hasta que lo desbloquees aquí."
+        : "Se mostrará una pantalla de advertencia y no podrá usar ninguna app (solo llamadas y emergencias). Para desbloquearlo, vuelve aquí.";
+      const ok = confirm(`¿Bloquear ${device} de ${current.name}?\n\n${detail}`);
+      if (!ok) return;
+    } else {
+      const ok = confirm(`¿Quitar el bloqueo de ${device} de ${current.name}?`);
       if (!ok) return;
     }
 
@@ -601,7 +605,11 @@
       return toast(error.message);
     }
 
-    toast(goingToLock ? "Teléfono bloqueado" : "Teléfono desbloqueado");
+    toast(
+      goingToLock
+        ? (isPc ? "PC bloqueada" : "Teléfono bloqueado")
+        : (isPc ? "PC desbloqueada" : "Teléfono desbloqueado")
+    );
     await loadDevices();
   }
 
