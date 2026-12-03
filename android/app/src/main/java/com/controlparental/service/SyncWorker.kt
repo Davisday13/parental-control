@@ -36,13 +36,17 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
         // ni suma dock de navegacion, instalador de paquetes, servicios de
         // Google y otros componentes que no son uso real del telefono.
         val packages = labels.keys.toSortedSet()
+        // El icono se manda una sola vez por app: el panel lo guarda.
+        val iconSent = Prefs.iconSent
         val items = packages.map { pkg ->
             val info = labels[pkg]
             UsageItem(
                 `package` = pkg,
                 seconds = usage[pkg] ?: 0L,
                 label = info?.label ?: UsageTracker.labelFor(applicationContext, pkg),
-                version = info?.version
+                version = info?.version,
+                icon = if (pkg in iconSent) null
+                else UsageTracker.iconBase64(applicationContext, pkg)
             )
         }
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -50,10 +54,22 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
         return when (val result = SupabaseClient.sync(Prefs.deviceToken, day, items)) {
             is SupabaseClient.Result.Ok -> {
                 applyConfig(applicationContext, result.value)
+                rememberIcons(result.value, packages)
                 Result.success()
             }
             is SupabaseClient.Result.Err -> Result.retry()
         }
+    }
+
+    /**
+     * Recuerda que iconos ya se enviaron para no subirlos en cada sync.
+     * Si el servidor dice que le falta alguno (por ejemplo, porque el SQL
+     * de iconos se ejecuto despues), se olvida para reenviarlo.
+     */
+    private fun rememberIcons(cfg: SyncConfig, packages: Set<String>) {
+        val sent = Prefs.iconSent + packages
+        val missing = cfg.iconsMissing
+        Prefs.iconSent = if (missing == null) sent else sent - missing.toSet()
     }
 
     companion object {

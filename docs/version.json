@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.5.2",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.5.2/controlparental-v1.5.2.apk",
-  "sha256": "1f5f8ff94f3b2f44f8302106f86406da41c52a37a898a53d5fac629a7ff5247e",
-  "notes": "El tiempo total del telefono ahora cuenta solo las apps que el nino puede abrir. Ya no suman el dock de navegacion, el instalador de paquetes, los servicios de Google ni otros componentes del sistema: las 2 horas son de uso real. El panel tambien deja de mostrar esas entradas. Si sigues viendo el dock o el instalador, recarga el panel (o cierra y vuelve a abrir la app del panel)."
+  "versionCode": 17,
+  "versionName": "1.6.0",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.0/controlparental-v1.6.0.apk",
+  "sha256": "fa5e1c2969770c483d2d78b1b6bb2f00f26abfe02fd42041d2ba6a532e756161",
+  "notes": "Cada app muestra ahora su logo real en el panel. El telefono envia el icono una sola vez y el panel lo guarda; si una app no tiene icono, sigue apareciendo con su letra. Antes de instalar esta version ejecuta supabase/app-icons.sql en Supabase (SQL Editor). Si la instalas antes del SQL no se pierde nada: los iconos se envian solos en cuanto el SQL este puesto."
 }

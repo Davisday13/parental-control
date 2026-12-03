@@ -442,7 +442,8 @@
       package: a.package,
       label: a.label || a.package,
       seconds: usageMap[a.package] || 0,
-      limit: limitMap[a.package] || 0
+      limit: limitMap[a.package] || 0,
+      icon: a.icon || null
     }));
 
     // Apps con uso que el telefono no mando en el catalogo (raro, pero posible).
@@ -452,7 +453,8 @@
           package: u.package,
           label: u.package,
           seconds: u.seconds,
-          limit: limitMap[u.package] || 0
+          limit: limitMap[u.package] || 0,
+          icon: null
         });
       }
     }
@@ -487,10 +489,15 @@
         ? `<span class="badge blocked">Bloqueada hoy</span>`
         : (a.limit > 0 ? `<span class="badge">${a.limit} min/día</span>` : "");
       const initial = escapeHtml((a.label || "?").charAt(0).toUpperCase());
+      const hasIcon = typeof a.icon === "string" &&
+        a.icon.length > 20 && /^[A-Za-z0-9+/=]+$/.test(a.icon);
+      const avatar = hasIcon
+        ? `<span class="app-avatar has-icon"><img src="data:image/png;base64,${a.icon}" alt="" loading="lazy" /></span>`
+        : `<span class="app-avatar" style="background:${hashColor(a.package)}">${initial}</span>`;
       return `
         <div class="app-card${over ? " over" : ""}" data-pkg="${escapeHtml(a.package)}">
           <div class="app-head">
-            <span class="app-avatar" style="background:${hashColor(a.package)}">${initial}</span>
+            ${avatar}
             <div class="app-info">
               <span class="app-name" title="${escapeHtml(a.label)}">${escapeHtml(a.label)}</span>
               <span class="app-pkg" title="${escapeHtml(a.package)}">${escapeHtml(a.package)}</span>

@@ -65,6 +65,11 @@ Telefono del hijo (Android)              Supabase (gratis)            Panel del 
 > cada app. Para el botón **Bloquear teléfono** ejecuta **una vez**
 > [`supabase/lock.sql`](supabase/lock.sql). Ese script ya incluye lo de
 > `updates.sql`, así que también sirve si no lo habías ejecutado.
+>
+> Para el **límite total del teléfono** ejecuta **una vez**
+> [`supabase/phone-limit.sql`](supabase/phone-limit.sql), y para los **logos de
+> las apps** en el panel ejecuta **una vez**
+> [`supabase/app-icons.sql`](supabase/app-icons.sql).
 
 > El plan gratis de Supabase pausa proyectos inactivos tras ~7 días sin uso.
 > Con la app sincronizando cada 15 minutos no debería pasar.

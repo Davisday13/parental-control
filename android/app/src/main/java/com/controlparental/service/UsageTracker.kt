@@ -5,8 +5,13 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import java.util.Calendar
 
 object UsageTracker {
@@ -106,6 +111,27 @@ object UsageTracker {
             pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
         } catch (_: Exception) {
             pkg
+        }
+    }
+
+    /**
+     * Icono de la app como PNG 64x64 en base64 (sin prefijo data:).
+     * Se manda al panel una sola vez por app. null si no se puede leer.
+     */
+    fun iconBase64(context: Context, pkg: String): String? {
+        return try {
+            val pm = context.packageManager
+            val drawable = pm.getApplicationIcon(pkg)
+            val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, 64, 64)
+            drawable.draw(canvas)
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.recycle()
+            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
         }
     }
 

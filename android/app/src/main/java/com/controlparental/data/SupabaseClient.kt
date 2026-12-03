@@ -48,7 +48,8 @@ object SupabaseClient {
                     "package" to it.`package`,
                     "seconds" to it.seconds,
                     "label" to it.label,
-                    "version" to it.version
+                    "version" to it.version,
+                    "icon" to it.icon
                 )
             }
         )
@@ -126,6 +127,13 @@ object SupabaseClient {
             }
         }
 
+        val iconsMissing: List<String>? =
+            obj.get("icons_missing")?.takeIf { it.isJsonArray }?.let { arr ->
+                arr.asJsonArray.mapNotNull { item ->
+                    if (item.isJsonPrimitive) item.asString else null
+                }
+            }
+
         return SyncConfig(
             deviceId = obj.get("device_id")?.takeIf { !it.isJsonNull }?.asString,
             name = obj.get("name")?.takeIf { !it.isJsonNull }?.asString,
@@ -134,7 +142,8 @@ object SupabaseClient {
             lockMessage = obj.get("lock_message")?.takeIf { !it.isJsonNull }?.asString,
             limits = limits,
             bedtimes = bedtimes,
-            phoneLimitMinutes = obj.get("phone_limit_minutes")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+            phoneLimitMinutes = obj.get("phone_limit_minutes")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+            iconsMissing = iconsMissing
         )
     }
 }

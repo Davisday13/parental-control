@@ -4,7 +4,9 @@ data class UsageItem(
     val `package`: String,
     val seconds: Long,
     val label: String?,
-    val version: String? = null
+    val version: String? = null,
+    /** Icono PNG 64x64 en base64, sin prefijo data:. Se envia una sola vez. */
+    val icon: String? = null
 )
 
 data class PairInfo(
@@ -28,5 +30,10 @@ data class SyncConfig(
     val limits: Map<String, Int>,
     val bedtimes: List<Bedtime>,
     /** Minutos de pantalla al dia para todo el telefono. 0 = sin limite. */
-    val phoneLimitMinutes: Int = 0
+    val phoneLimitMinutes: Int = 0,
+    /**
+     * Paquetes que el servidor todavia no tiene con icono. null = la funcion
+     * de Supabase es la vieja y no informa (hay que ejecutar app-icons.sql).
+     */
+    val iconsMissing: List<String>? = null
 )

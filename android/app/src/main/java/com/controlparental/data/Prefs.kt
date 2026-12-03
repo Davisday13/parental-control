@@ -56,6 +56,11 @@ object Prefs {
         get() = sp.getLong("last_sync", 0L)
         set(value) = sp.edit().putLong("last_sync", value).apply()
 
+    /** Paquetes cuyo icono ya se envio al panel (para no reenviarlos cada sync). */
+    var iconSent: Set<String>
+        get() = sp.getStringSet("icon_sent", emptySet())?.toSet() ?: emptySet()
+        set(value) = sp.edit().putStringSet("icon_sent", value).apply()
+
     var paused: Boolean
         get() = sp.getBoolean("paused", false)
         set(value) = sp.edit().putBoolean("paused", value).apply()
