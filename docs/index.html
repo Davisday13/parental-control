@@ -92,6 +92,20 @@
           </div>
           <p class="muted small">min/día · vacío = sin límite</p>
         </div>
+
+        <div class="card bed-card">
+          <h2>Horario de descanso</h2>
+          <form id="bedtimeForm" class="stack">
+            <div class="row wrap">
+              <label class="inline">Desde <input type="time" id="bedStart" value="21:00" required /></label>
+              <label class="inline">Hasta <input type="time" id="bedEnd" value="07:00" required /></label>
+              <input type="text" id="bedLabel" placeholder="Etiqueta (opcional)" />
+            </div>
+            <div class="days" id="bedDays"></div>
+            <button type="submit">Añadir horario</button>
+          </form>
+          <ul id="bedtimeList" class="list"></ul>
+        </div>
       </div>
 
       <section class="content">
@@ -117,32 +131,12 @@
             </div>
           </div>
 
-          <div class="content-cols">
-            <div class="col-main">
-              <div class="card">
-                <div class="row space-between wrap">
-                  <h2>Uso de hoy</h2>
-                  <span class="muted" id="usageTotal"></span>
-                </div>
-                <div id="usageList" class="usage-list"></div>
-              </div>
+          <div class="card">
+            <div class="row space-between wrap">
+              <h2>Uso de hoy</h2>
+              <span class="muted" id="usageTotal"></span>
             </div>
-
-            <div class="col-side">
-              <div class="card">
-                <h2>Horario de descanso</h2>
-                <form id="bedtimeForm" class="stack">
-                  <div class="row wrap">
-                    <label class="inline">Desde <input type="time" id="bedStart" value="21:00" required /></label>
-                    <label class="inline">Hasta <input type="time" id="bedEnd" value="07:00" required /></label>
-                    <input type="text" id="bedLabel" placeholder="Etiqueta (opcional)" />
-                  </div>
-                  <div class="days" id="bedDays"></div>
-                  <button type="submit">Añadir horario</button>
-                </form>
-                <ul id="bedtimeList" class="list"></ul>
-              </div>
-            </div>
+            <div id="usageList" class="usage-list"></div>
           </div>
 
           <div class="card apps-card">

@@ -90,25 +90,13 @@ button.ghost:hover { background: #eef4f1; }
 button.danger { color: var(--danger); }
 
 /* Layout */
-.layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+.layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
 
 .side-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .side-col > .card { margin-bottom: 0; }
 
 /* En la PC: cabecera arriba y las tarjetas una debajo de otra a todo lo ancho. */
 #deviceView > .card.full { margin-bottom: 16px; }
-
-.content-cols {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.col-main, .col-side { display: contents; }
-.col-main > .card, .col-side > .card { margin-bottom: 0; }
-
-@media (max-width: 1100px) {
-  .content-cols { gap: 12px; }
-}
 
 @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
 
@@ -205,7 +193,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   margin: 10px 0 4px;
 }
 
-.apps-card { margin-top: 16px; }
+.apps-card { margin-top: 0; }
 
 .apps-toolbar {
   display: flex;
@@ -354,11 +342,19 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .phone-card .phone-limit-row button { flex: none; padding: 8px 12px; font-size: 13px; }
 .phone-card > p.small:last-child { margin: 8px 0 0; }
 
-/* El horario aprovecha el ancho: los campos crecen hasta llenar la fila. */
-#bedtimeForm .row { align-items: flex-end; }
-#bedtimeForm .row > input { flex: 1 1 220px; }
-#bedtimeForm label.inline { flex: 1 1 220px; }
-#bedtimeForm label.inline input { flex: 1 1 auto; min-width: 0; }
+/* El horario va compacto en la columna izquierda. */
+.bed-card { padding: 14px; }
+.bed-card h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+.bed-card form.stack { display: flex; flex-direction: column; gap: 8px; }
+.bed-card .row { flex-direction: column; align-items: stretch; gap: 8px; }
+.bed-card label.inline { justify-content: space-between; }
+.bed-card label.inline input { flex: 1; min-width: 0; width: auto; }
+.bed-card .row > input { width: 100%; }
+.bed-card .days { gap: 3px; margin: 4px 0; }
+.bed-card .days label { font-size: 12px; padding: 4px 6px; gap: 3px; }
+.bed-card button[type="submit"] { width: 100%; padding: 9px; font-size: 14px; }
+.bed-card .list li { font-size: 13px; padding: 8px 0; }
+.bed-card .list li > span { min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 700px) {
   main { padding: 12px; }
@@ -366,7 +362,6 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   .card h2 { font-size: 17px; }
   .auth { margin: 16px auto; }
   #deviceView > .card.full { margin-bottom: 12px; }
-  .content-cols, .col-main, .col-side { gap: 12px; }
 
   .topbar { padding: 12px 14px; gap: 8px 12px; }
   .brand { font-size: 16px; }
