@@ -658,7 +658,8 @@ class SetupWindow:
             form, text="Vincular equipo" if not self.store.get("paired") else "Guardar cambios",
             command=self.submit, font=("Segoe UI", 12, "bold"),
             bg="#1e6f5c", fg="#ffffff", activebackground="#185a4a",
-            activeforeground="#ffffff", relief="flat", pady=9, cursor="hand2",
+            activeforeground="#ffffff", disabledforeground="#ffffff",
+            relief="flat", pady=9, cursor="hand2",
         )
         self.button.pack(fill="x")
 
@@ -731,8 +732,8 @@ class SetupWindow:
             return self.fail("Elige un PIN para el padre.")
 
         self.busy = True
-        self.button.config(state="disabled", text="Guardando...")
-        self.status.config(text="")
+        self.button.config(text="Vinculando…")
+        self.status.config(text="Conectando con el servidor…", fg="#4b635b")
 
         if pin:
             salt_hex, hash_hex = make_pin(pin)
@@ -751,7 +752,8 @@ class SetupWindow:
         try:
             token, device_id, device_name = pair_device(code, name)
         except Exception as exc:  # noqa: BLE001
-            self.app.root.after(0, lambda: self.pair_failed(str(exc)))
+            message = str(exc)
+            self.app.root.after(0, lambda m=message: self.pair_failed(m))
             return
         self.store.update(
             paired=True,
@@ -766,16 +768,19 @@ class SetupWindow:
 
     def pair_failed(self, message):
         self.busy = False
-        self.button.config(state="normal", text="Vincular equipo")
-        if "invalid_code" in message:
+        self.button.config(text="Guardar cambios" if self.store.get("paired") else "Vincular equipo")
+        low = message.lower()
+        if "could not find the function" in low or "pgrst202" in low:
+            message = "Falta actualizar Supabase: ejecuta supabase/pc.sql en el SQL Editor."
+        elif "invalid_code" in low:
             message = "El código no existe o ya venció. Genera uno nuevo en el panel."
-        elif "sin conexion" in message:
-            message = "No hay conexión a internet. Revisa la red e intenta otra vez."
+        elif "sin conexion" in low or "timed out" in low or "getaddrinfo" in low:
+            message = "No se pudo conectar. Revisa el internet de esta PC."
         self.fail(message)
 
     def done(self, message):
         self.busy = False
-        self.button.config(state="normal", text="Guardar cambios")
+        self.button.config(text="Guardar cambios")
         self.status.config(text=message, fg="#1e6f5c")
         self.info.config(text=self.status_text())
         self.code.delete(0, "end")
