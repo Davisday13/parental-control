@@ -229,6 +229,7 @@
       current = null;
       $("emptyState").classList.remove("hidden");
       $("deviceView").classList.add("hidden");
+      $("phoneCard").classList.add("hidden");
       return;
     }
 
@@ -258,6 +259,7 @@
 
     $("emptyState").classList.add("hidden");
     $("deviceView").classList.remove("hidden");
+    $("phoneCard").classList.remove("hidden");
     $("deviceTitle").textContent = device.name;
     $("deviceMeta").textContent = device.last_seen
       ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
@@ -366,17 +368,31 @@
 
     const used = countedUsage().reduce((sum, u) => sum + (u.seconds || 0), 0);
     const bar = $("phoneBar");
+    const left = $("phoneLeft");
+
     if (limit <= 0) {
-      meta.textContent = used > 0 ? `Hoy: ${formatDuration(used)}` : "";
+      meta.textContent = used > 0 ? `Hoy usó ${formatDuration(used)}` : "Sin límite configurado";
       meta.classList.remove("danger-text");
+      if (left) {
+        left.textContent = "Sin límite";
+        left.classList.add("muted");
+        left.classList.remove("danger-text");
+      }
       if (bar) bar.parentElement.classList.add("hidden");
       return;
     }
+
     const reached = used >= limit * 60;
-    meta.textContent = reached
-      ? `Hoy: ${formatDuration(used)} de ${limit} min · bloqueado`
-      : `Hoy: ${formatDuration(used)} de ${limit} min`;
+    const remaining = Math.max(0, limit * 60 - used);
+    meta.textContent = `Hoy usó ${formatDuration(used)} de ${limit} min`;
     meta.classList.toggle("danger-text", reached);
+
+    if (left) {
+      left.textContent = reached ? "Sin tiempo" : `Le quedan ${formatDuration(remaining)}`;
+      left.classList.toggle("muted", false);
+      left.classList.toggle("danger-text", reached);
+    }
+
     if (bar) {
       bar.parentElement.classList.remove("hidden");
       bar.parentElement.classList.toggle("full", reached);

@@ -62,22 +62,37 @@
 
     <!-- Aplicacion -->
     <section id="appView" class="layout hidden">
-      <aside class="sidebar card">
-        <h2>Teléfonos</h2>
-        <ul id="deviceList" class="device-list"></ul>
+      <div class="side-col">
+        <aside class="sidebar card">
+          <h2>Teléfonos</h2>
+          <ul id="deviceList" class="device-list"></ul>
 
-        <form id="newDeviceForm" class="stack">
-          <input type="text" id="newDeviceName" placeholder="Nombre (ej. Teléfono de Ana)" />
-          <button type="submit">Generar código</button>
-        </form>
+          <form id="newDeviceForm" class="stack">
+            <input type="text" id="newDeviceName" placeholder="Nombre (ej. Teléfono de Ana)" />
+            <button type="submit">Generar código</button>
+          </form>
 
-        <div id="pairingBox" class="pairing hidden">
-          <p class="muted">Escribe este código en la app del teléfono:</p>
-          <div class="pairing-code" id="pairingCode"></div>
-          <button type="button" id="copyCode" class="ghost">Copiar</button>
-          <p class="muted small">Vence en 1 hora.</p>
+          <div id="pairingBox" class="pairing hidden">
+            <p class="muted">Escribe este código en la app del teléfono:</p>
+            <div class="pairing-code" id="pairingCode"></div>
+            <button type="button" id="copyCode" class="ghost">Copiar</button>
+            <p class="muted small">Vence en 1 hora.</p>
+          </div>
+        </aside>
+
+        <div id="phoneCard" class="card phone-card hidden">
+          <h2>Tiempo total del teléfono</h2>
+          <p class="phone-left" id="phoneLeft">—</p>
+          <p class="muted small" id="phoneLimitMeta"></p>
+          <div class="bar phone-bar hidden"><span id="phoneBar" style="width:0%"></span></div>
+          <div class="phone-limit-row">
+            <input type="number" id="phoneLimitInput" min="0" max="1440"
+                   inputmode="numeric" placeholder="sin límite" />
+            <button id="savePhoneLimit" type="button">Guardar</button>
+          </div>
+          <p class="muted small">min/día · vacío = sin límite</p>
         </div>
-      </aside>
+      </div>
 
       <section class="content">
         <div id="emptyState" class="card">
@@ -114,25 +129,6 @@
             </div>
 
             <div class="col-side">
-              <div class="card">
-                <div class="row space-between wrap">
-                  <h2>Tiempo total del teléfono</h2>
-                  <span class="muted small" id="phoneLimitMeta"></span>
-                </div>
-                <p class="muted small">
-                  Tiempo de pantalla al día para todo el teléfono. Al llegar, se bloquea igual
-                  que con <strong>Bloquear teléfono</strong>. Deja el campo vacío o en 0 para
-                  no poner límite.
-                </p>
-                <div class="row wrap phone-limit-row">
-                  <input type="number" id="phoneLimitInput" min="0" max="1440"
-                         inputmode="numeric" placeholder="sin límite" />
-                  <span class="unit">min/día</span>
-                  <button id="savePhoneLimit" type="button">Guardar</button>
-                </div>
-                <div class="bar phone-bar hidden"><span id="phoneBar" style="width:0%"></span></div>
-              </div>
-
               <div class="card">
                 <h2>Horario de descanso</h2>
                 <form id="bedtimeForm" class="stack">
