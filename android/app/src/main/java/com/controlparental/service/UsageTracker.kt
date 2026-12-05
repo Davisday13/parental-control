@@ -4,10 +4,12 @@ import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.util.Base64
@@ -21,6 +23,10 @@ object UsageTracker {
     private var launchable: Set<String> = emptySet()
     private var launchableAt = 0L
 
+    private var browsers: Set<String> = emptySet()
+    private var browsersAt = 0L
+
+    /** Componentes que nunca son uso del nino (sistema, tienda, servicios). */
     private val ignored = setOf(
         "com.android.systemui",
         "com.android.settings",
@@ -34,8 +40,55 @@ object UsageTracker {
         "com.hihonor.android.launcher",
         "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
+        "com.android.vending",
+        "com.google.android.vending",
+        "com.google.android.gms",
+        "com.google.android.gsf",
+        "com.google.android.apps.wellbeing",
+        "com.google.android.packageinstaller",
+        "com.android.packageinstaller",
+        "com.google.android.setupwizard",
+        "com.google.android.apps.restore",
+        "com.google.android.apps.turboadapter",
+        "com.google.android.documentsui",
+        "com.android.documentsui",
+        "com.android.providers.downloads",
         "android"
     )
+
+    /**
+     * Categorias de Android que se consideran "internet": redes sociales,
+     * noticias, video y mapas. Los juegos van aparte (CATEGORY_GAME).
+     */
+    private val internetCategories = setOf(
+        ApplicationInfo.CATEGORY_SOCIAL,
+        ApplicationInfo.CATEGORY_NEWS,
+        ApplicationInfo.CATEGORY_VIDEO,
+        ApplicationInfo.CATEGORY_MAPS
+    )
+
+    /** Apps que pueden abrir enlaces http/https (navegadores). */
+    private fun browserPackages(context: Context): Set<String> {
+        val now = System.currentTimeMillis()
+        if (browsers.isNotEmpty() && now - browsersAt < 10 * 60_000) return browsers
+
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
+        val activities = try {
+            context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        val set = LinkedHashSet<String>()
+        for (info in activities) {
+            info.activityInfo?.packageName?.let { set.add(it) }
+        }
+        if (set.isNotEmpty()) {
+            browsers = set
+            browsersAt = now
+        }
+        return set
+    }
 
     fun startOfDay(): Long {
         val c = Calendar.getInstance()
@@ -56,7 +109,7 @@ object UsageTracker {
         }
         val result = LinkedHashMap<String, Long>()
         for ((pkg, stat) in stats) {
-            if (pkg in ignored || pkg == context.packageName) continue
+            if (!isGameOrInternet(context, pkg)) continue
             val seconds = stat.totalTimeInForeground / 1000L
             if (seconds > 0) result[pkg] = seconds
         }
@@ -94,7 +147,7 @@ object UsageTracker {
         }
         for (info in activities) {
             val pkg = info.activityInfo?.packageName ?: continue
-            if (pkg in ignored || pkg == context.packageName) continue
+            if (!isGameOrInternet(context, pkg)) continue
             val label = try {
                 info.loadLabel(pm).toString()
             } catch (_: Exception) {
@@ -146,7 +199,40 @@ object UsageTracker {
         return !p.contains("launcher") &&
             !p.endsWith(".home") &&
             !p.contains("systemui") &&
-            !p.endsWith(".settings")
+            !p.endsWith(".settings") &&
+            !p.contains("vending") &&
+            !p.contains("packageinstaller")
+    }
+
+    /**
+     * True solo para lo que el padre quiere controlar: juegos y apps de
+     * internet. Quedan fuera Google Play, los servicios de Google, los
+     * componentes del sistema y las apps preinstaladas que no son de ocio.
+     *
+     * Reglas:
+     *  - Navegadores (pueden abrir http/https) siempre cuentan.
+     *  - Apps marcadas como juego o como red social/video/noticias/mapas.
+     *  - Apps instaladas por el nino (no del sistema): ahi estan los juegos
+     *    y las apps de internet que descarga.
+     *  - Apps del sistema que no encajan en lo anterior, no cuentan.
+     */
+    fun isGameOrInternet(context: Context, pkg: String): Boolean {
+        if (!isCounted(context, pkg)) return false
+
+        val pm = context.packageManager
+        val info = try {
+            pm.getApplicationInfo(pkg, 0)
+        } catch (_: Exception) {
+            return false
+        }
+
+        if (pkg in browserPackages(context)) return true
+        if (info.category == ApplicationInfo.CATEGORY_GAME) return true
+        if (info.category in internetCategories) return true
+
+        val system = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        val updatedSystem = (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        return !system || updatedSystem
     }
 
     /**
@@ -169,7 +255,7 @@ object UsageTracker {
         val set = LinkedHashSet<String>()
         for (info in activities) {
             val pkg = info.activityInfo?.packageName ?: continue
-            if (pkg in ignored || pkg == context.packageName) continue
+            if (!isGameOrInternet(context, pkg)) continue
             set.add(pkg)
         }
 

@@ -29,6 +29,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : Worker(appCont
         // de Android se actualizan con retraso mientras la app sigue abierta.
         val usage = LinkedHashMap(UsageTracker.usageToday(applicationContext))
         for ((pkg, seconds) in UsageClock.all(applicationContext)) {
+            if (!UsageTracker.isGameOrInternet(applicationContext, pkg)) continue
             if (seconds > (usage[pkg] ?: 0L)) usage[pkg] = seconds
         }
         val labels = UsageTracker.installedApps(applicationContext)

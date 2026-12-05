@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "1.6.0",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.0/controlparental-v1.6.0.apk",
-  "sha256": "fa5e1c2969770c483d2d78b1b6bb2f00f26abfe02fd42041d2ba6a532e756161",
-  "notes": "Cada app muestra ahora su logo real en el panel. El telefono envia el icono una sola vez y el panel lo guarda; si una app no tiene icono, sigue apareciendo con su letra. Antes de instalar esta version ejecuta supabase/app-icons.sql en Supabase (SQL Editor). Si la instalas antes del SQL no se pierde nada: los iconos se envian solos en cuanto el SQL este puesto."
+  "versionCode": 18,
+  "versionName": "1.6.1",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.1/controlparental-v1.6.1.apk",
+  "sha256": "403ab85ef0968d8ae353b6c380f5c9cadc0c3d60755ba8e6eba723e7b7353520",
+  "notes": "El tiempo del telefono ahora cuenta solo juegos y apps de internet. Google Play, los servicios de Google y las apps del sistema ya no gastan el tiempo del nino. Cuentan los navegadores (Chrome, Edge, Firefox...), redes sociales, video, noticias, mapas y las apps instaladas por el nino. El total del panel y el bloqueo usan la misma regla."
 }

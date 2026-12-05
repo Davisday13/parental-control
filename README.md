@@ -10,9 +10,10 @@ Esta versión es una app **nueva y separada**. No toca ni reutiliza el código d
 
 ## Qué hace
 
-- Mide cuánto tiempo se usa cada app al día (`UsageStatsManager`).
-- El teléfono reporta **todas las apps instaladas**; el panel las lista con su uso
-  de hoy y un campo de minutos por app, igual que en la versión anterior.
+- Mide el tiempo de **juegos y apps de internet** (`UsageStatsManager`). No cuenta
+  Google Play, los servicios de Google ni los componentes del sistema.
+- El teléfono reporta las apps que cuentan; el panel las lista con su uso de hoy
+  y un campo de minutos por app.
 - Bloquea una app cuando se agota su límite diario o durante el horario de descanso
   (servicio de accesibilidad que solo lee el **paquete** de la app en primer plano).
 - El padre entra al panel web, ve el uso del día y configura límites y horarios.
@@ -310,8 +311,12 @@ el PC y en cualquier teléfono.
 
 ## Uso diario
 
-- **Uso de hoy**: tiempo por app.
-- **Apps y límites de tiempo**: lista de todas las apps detectadas en el teléfono.
+- **Uso de hoy**: tiempo por app, contando solo **juegos y apps de internet**.
+  Google Play, los servicios de Google y las apps del sistema no suman ni gastan
+  el tiempo del niño. Se consideran de internet los navegadores (Chrome, Edge,
+  Firefox, etc.), las apps de redes sociales, video, noticias y mapas, y las apps
+  que el niño instala en el teléfono.
+- **Apps y límites de tiempo**: lista de las apps que cuentan (juegos e internet).
   Escribe los minutos diarios y pulsa **Guardar**; deja el campo vacío para quitar el
   límite. Las apps bloqueadas hoy se marcan en rojo.
   En cuanto se agota el límite, la app se cierra y sale una pantalla que lo explica:

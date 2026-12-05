@@ -317,15 +317,21 @@
   /* ---------- render ---------- */
 
   /**
-   * Igual que en el telefono: no cuentan el lanzador, Ajustes, el sistema
-   * ni esta app. Asi el total del panel coincide con el que usa el bloqueo.
+   * Igual que en el telefono: solo cuentan juegos y apps de internet.
+   * Quedan fuera Google Play, los servicios de Google, el lanzador, Ajustes,
+   * el sistema y esta app. Asi el total del panel coincide con el bloqueo.
    */
   function isCountedPackage(pkg) {
     if (!pkg) return false;
     const p = String(pkg).toLowerCase();
     if (p === "com.controlparental" || p === "android") return false;
     if (p.includes("packageinstaller") || p.includes("package.installer")) return false;
+    if (p.includes("vending")) return false;
     if (p.includes("google.android.gms") || p.includes("google.android.gsf")) return false;
+    if (p.includes("wellbeing") || p.includes("setupwizard")) return false;
+    if (p.includes("documentsui") || p.includes("providers.downloads")) return false;
+    if (p.includes("turboadapter") || p.includes("apps.restore")) return false;
+    if (p.includes("syncadapters")) return false;
     if (p.includes(".ext.services") || p.includes("permissioncontroller")) return false;
     if (p.includes("floattasks")) return false;
     return !p.includes("launcher") &&

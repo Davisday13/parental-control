@@ -337,6 +337,7 @@ class MainActivity : AppCompatActivity() {
 
         val usage = LinkedHashMap(UsageTracker.usageToday(this))
         for ((pkg, seconds) in UsageClock.all(this)) {
+            if (!UsageTracker.isGameOrInternet(this, pkg)) continue
             if (seconds > (usage[pkg] ?: 0L)) usage[pkg] = seconds
         }
 
