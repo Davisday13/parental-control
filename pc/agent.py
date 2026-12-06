@@ -611,6 +611,18 @@ def install_autostart():
 def remove_autostart():
     import winreg
 
+    # Primero la tarea: si se borra despues, puede volver a abrir el agente
+    # y recrear el arranque automatico.
+    try:
+        subprocess.run(
+            ["schtasks", "/delete", "/f", "/tn", TASK_NAME],
+            capture_output=True,
+            timeout=30,
+            creationflags=0x08000000,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
     try:
         with winreg.OpenKey(
             winreg.HKEY_CURRENT_USER,
@@ -620,15 +632,6 @@ def remove_autostart():
         ) as key:
             winreg.DeleteValue(key, RUN_KEY)
     except OSError:
-        pass
-    try:
-        subprocess.run(
-            ["schtasks", "/delete", "/f", "/tn", TASK_NAME],
-            capture_output=True,
-            timeout=30,
-            creationflags=0x08000000,
-        )
-    except Exception:  # noqa: BLE001
         pass
 
 
@@ -1337,6 +1340,7 @@ def main():
     args = [arg.lower() for arg in sys.argv[1:]]
 
     if "--uninstall" in args:
+        stop_other_instances()
         remove_autostart()
         log("desinstalado el arranque automatico")
         return
