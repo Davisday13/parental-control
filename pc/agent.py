@@ -1228,18 +1228,26 @@ def request_setup():
         pass
 
 
+def is_agent_image(name):
+    """ControlParentalPC.exe o una copia descargada como ControlParentalPC (1).exe."""
+    lower = (name or "").lower()
+    if not lower.endswith(".exe"):
+        return False
+    stem = lower[:-4]
+    return stem == "controlparentalpc" or (
+        stem.startswith("controlparentalpc (") and stem.endswith(")")
+    )
+
+
 def other_instance_pids():
     """PIDs de otras copias del agente en esta sesion de Windows."""
     try:
         result = subprocess.run(
-            [
-                "tasklist", "/FI", "IMAGENAME eq ControlParentalPC.exe",
-                "/FO", "CSV", "/NH",
-            ],
+            ["tasklist", "/FO", "CSV", "/NH"],
             capture_output=True,
             text=True,
             errors="replace",
-            timeout=15,
+            timeout=20,
             creationflags=0x08000000,
         )
         pids = []
@@ -1248,7 +1256,7 @@ def other_instance_pids():
             if not line or line.upper().startswith("INFO:"):
                 continue
             parts = [part.strip().strip('"') for part in line.split('","')]
-            if len(parts) >= 2 and parts[1].isdigit():
+            if len(parts) >= 2 and is_agent_image(parts[0]) and parts[1].isdigit():
                 pid = int(parts[1])
                 if pid != os.getpid():
                     pids.append(pid)
