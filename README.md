@@ -379,7 +379,10 @@ pulsa **Sincronizar ahora** en la app del teléfono.
   - El padre puede saltarse el bloqueo durante 5 minutos después de escribir su PIN
     (y 15 minutos en la pantalla de *teléfono bloqueado*).
   - El botón **Bloquear teléfono** es una pantalla de advertencia de la app, no un
-    bloqueo del sistema: las llamadas y emergencias siguen funcionando a propósito.
+    bloqueo del sistema. Las llamadas entrantes y el teléfono de emergencia siguen
+    funcionando; para abrir el marcador y llamar hay que desbloquear con el PIN.
+  - La pantalla de bloqueo cubre también el inicio: pulsar **Inicio** ya no la quita.
+    Las llamadas entrantes y las emergencias del sistema siguen apareciendo encima.
   - Un niño con conocimientos podría reiniciar en **modo seguro** (donde los servicios de
     accesibilidad y administradores están desactivados) y desinstalar. Es un caso extremo;
     si te preocupa, revisa el teléfono de vez en cuando.
