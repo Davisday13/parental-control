@@ -19,11 +19,17 @@ falta instalar Python en la PC del niño).
 ## Uso
 
 ```text
-ControlParentalPC.exe --run        arranca el control (lo normal)
+ControlParentalPC.exe              abre la ventana de configuración
+ControlParentalPC.exe --run        arranca el control en segundo plano
 ControlParentalPC.exe --setup      abre la ventana de configuración
 ControlParentalPC.exe --uninstall  quita el arranque automático
 ControlParentalPC.exe --selftest   comprueba que el ejecutable arranca
 ```
+
+Si ya hay una copia abierta, el doble clic (sin argumentos) le pide que muestre
+la ventana de configuración. Si se abre una copia nueva desde Descargas, el
+programa cierra la versión anterior, se copia a
+`%LOCALAPPDATA%\ControlParentalPC` y arranca la nueva.
 
 ## Cómo funciona
 

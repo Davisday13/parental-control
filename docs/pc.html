@@ -71,8 +71,8 @@
     </p>
 
     <a class="download"
-       href="https://github.com/Davisday13/parental-control/releases/download/pc-v1.0.2/ControlParentalPC.exe">
-      Descargar ControlParentalPC.exe
+       href="https://github.com/Davisday13/parental-control/releases/download/pc-v1.0.3/ControlParentalPC.exe">
+      Descargar ControlParentalPC.exe (v1.0.3)
     </a>
     <p class="muted small">Windows 10 u 11 · no requiere instalar nada más.</p>
 
@@ -84,12 +84,18 @@
       </li>
       <li>
         Inicia sesión en la PC con la <strong>cuenta del niño</strong> (no con tu cuenta de
-        administrador). Descarga el programa y ábrelo. Si Windows muestra un aviso de
-        SmartScreen, pulsa <strong>Más información → Ejecutar de todas formas</strong>.
+        administrador). Descarga el programa y haz <strong>doble clic</strong>. Si Windows
+        muestra un aviso de SmartScreen, pulsa
+        <strong>Más información → Ejecutar de todas formas</strong>.
       </li>
       <li>
-        Escribe el nombre del equipo, el código del panel y un PIN de 4 a 8 números
-        (el PIN es solo tuyo: sirve para desbloquear la PC). Pulsa <strong>Vincular equipo</strong>.
+        Se abre la ventana <strong>Configurar PC</strong>. Escribe el nombre del equipo, el
+        código del panel (vence en 1 hora) y un PIN de 4 a 8 números (el PIN es solo tuyo:
+        sirve para desbloquear la PC). Pulsa <strong>Vincular equipo</strong>.
+      </li>
+      <li>
+        Pulsa <strong>Probar conexión</strong>. Debe decir
+        <em>“Conexión correcta. La PC ya quedó marcada en línea en el panel.”</em>
       </li>
       <li>
         Listo. El programa arranca solo con Windows, se sincroniza cada minuto y vuelve a
@@ -116,12 +122,38 @@
     <div class="note">
       <p>
         <strong>Importante:</strong> después de instalar o actualizar, el control sigue
-        funcionando aunque cierres la ventana: queda en segundo plano. Para abrir la
-        configuración, ejecuta de nuevo el programa con
-        <strong>ControlParentalPC.exe --setup</strong> y pulsa
+        funcionando aunque cierres la ventana: queda en segundo plano. Para volver a abrir
+        la configuración, haz <strong>doble clic en ControlParentalPC.exe</strong> (o en el
+        acceso que dejaste). Si ya estaba abierto, la ventana sale igual. Pulsa
         <strong>Reparar protección</strong> si el arranque automático aparece en <em>NO</em>.
       </p>
     </div>
+
+    <h2>Si el panel dice “Desconectado” o “Sin vincular”</h2>
+    <ol class="steps">
+      <li>
+        Haz doble clic en <strong>ControlParentalPC.exe</strong> y mira la línea de estado.
+        Si dice <em>“Aún no está vinculado”</em>, el equipo nunca terminó de emparejarse.
+      </li>
+      <li>
+        En el panel, genera un <strong>código nuevo</strong> (los códigos vencen en 1 hora),
+        escríbelo en la ventana y pulsa <strong>Vincular equipo</strong>.
+      </li>
+      <li>
+        Pulsa <strong>Probar conexión</strong>. Si falla, revisa el internet de la PC y que
+        el reloj de Windows esté en la fecha y hora correctas.
+      </li>
+      <li>
+        Si sigue fallando, abre
+        <strong>%LOCALAPPDATA%\ControlParentalPC\agent.log</strong> y busca la última línea
+        que empiece con <em>sync:</em>. Ese texto dice el error exacto.
+      </li>
+      <li>
+        Si el archivo no existe o Windows Defender lo borró, agrega la exclusión de la
+        carpeta <strong>%LOCALAPPDATA%\ControlParentalPC</strong> (ver abajo) y vuelve a
+        abrir el programa.
+      </li>
+    </ol>
 
     <h2>Si Windows Defender lo bloquea</h2>
     <p>

@@ -243,7 +243,8 @@
     list.innerHTML = devices.map((d) => `
       <li data-id="${d.id}" class="${current && current.id === d.id ? "active" : ""}">
         <span>${escapeHtml(d.name)}</span>
-        <span class="dot ${isOnline(d) ? "online" : ""}"></span>
+        <span class="dot ${isOnline(d) ? "online" : ""}"
+              title="${d.last_seen ? (isOnline(d) ? "En línea" : "Desconectado") : "Sin vincular"}"></span>
       </li>
     `).join("");
 
@@ -261,12 +262,15 @@
     $("deviceView").classList.remove("hidden");
     $("phoneCard").classList.remove("hidden");
     $("deviceTitle").textContent = device.name;
-    $("deviceMeta").textContent = device.last_seen
-      ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
-      : "Todavía no se ha conectado";
-    $("pauseBtn").textContent = device.paused ? "Reanudar control" : "Pausar control";
 
     const isPc = device.platform === "windows";
+    $("deviceMeta").textContent = device.last_seen
+      ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
+      : isPc
+        ? "Sin vincular: abre ControlParentalPC.exe en la PC y escribe el código del panel."
+        : "Todavía no se ha conectado";
+    $("pauseBtn").textContent = device.paused ? "Reanudar control" : "Pausar control";
+
     $("lockDeviceBtn").textContent = isPc
       ? (device.locked ? "Desbloquear equipo" : "Bloquear equipo")
       : (device.locked ? "Desbloquear teléfono" : "Bloquear teléfono");

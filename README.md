@@ -235,12 +235,14 @@ parental\android\app\build\outputs\apk\debug\app-debug.apk
 
 El panel también puede controlar el tiempo de una PC con Windows 10 u 11:
 
-1. En el panel, escribe el nombre de la PC y pulsa **Generar código**.
+1. En el panel, escribe el nombre de la PC y pulsa **Generar código** (vence en 1 hora).
 2. Inicia sesión en la PC con la **cuenta del niño** (no con tu cuenta de
    administrador). Descarga `ControlParentalPC.exe` desde
-   <https://github.com/Davisday13/parental-control/releases> y ábrelo.
+   <https://github.com/Davisday13/parental-control/releases> y haz **doble clic**.
+   Se abre la ventana de configuración. Si ya había una copia abierta, también se abre.
 3. Escribe el nombre, el código y un PIN de 4 a 8 números. Pulsa **Vincular equipo**.
-4. El programa arranca solo con Windows, se sincroniza cada minuto y vuelve a
+4. Pulsa **Probar conexión**: debe decir que la PC quedó en línea en el panel.
+5. El programa arranca solo con Windows, se sincroniza cada minuto y vuelve a
    abrirse si alguien lo cierra (tarea programada `ControlParentalPC`).
 
 Qué aplica: el límite diario de la PC, el horario de descanso, **Pausar** y
@@ -263,8 +265,9 @@ permite que un programa normal dibuje sobre la pantalla de inicio de sesión
 (la de **Usuarios**); desde ahí no se puede usar la PC y, al volver a entrar,
 el bloqueo sigue.
 
-Para abrir la configuración: `ControlParentalPC.exe --setup` (incluye **Reparar
-protección** para volver a crear el arranque automático y la tarea).
+Para abrir la configuración: haz **doble clic en `ControlParentalPC.exe`** (o usa
+`ControlParentalPC.exe --setup`). Incluye **Probar conexión** y **Reparar
+protección** para volver a crear el arranque automático y la tarea.
 Para quitarlo: `ControlParentalPC.exe --uninstall` y borra la carpeta
 `%LOCALAPPDATA%\ControlParentalPC`.
 

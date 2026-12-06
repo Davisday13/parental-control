@@ -43,7 +43,19 @@ SUPABASE_URL = "https://ijqexuilgougtnkrdmdx.supabase.co"
 SUPABASE_KEY = "sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7"
 
 APP_TITLE = "Control Parental"
+VERSION = "1.0.3"
 TASK_NAME = "ControlParentalPC"
+
+
+def version_tuple(value):
+    """Convierte '1.0.3' en (1, 0, 3) para comparar versiones."""
+    parts = []
+    for piece in str(value or "").split("."):
+        try:
+            parts.append(int(piece))
+        except ValueError:
+            parts.append(0)
+    return tuple(parts)
 RUN_KEY = "ControlParentalPC"
 PC_PACKAGE = "windows.pc"
 GRACE_MINUTES = 15
@@ -74,6 +86,7 @@ DEFAULTS = {
     "grace_until": 0,
     "last_sync": 0,
     "last_error": "",
+    "agent_version": "",
 }
 
 STATE = {"blocked": False}
@@ -260,6 +273,20 @@ def rpc(function, payload, timeout=25):
         raise RuntimeError(message or f"http_{exc.code}") from None
     except urllib.error.URLError as exc:
         raise RuntimeError(f"sin conexion ({exc.reason})") from None
+
+
+def server_reachable(timeout=8):
+    """Comprueba DNS, TLS y que el servidor de Supabase responda."""
+    request = urllib.request.Request(
+        f"{SUPABASE_URL}/auth/v1/health",
+        headers={"apikey": SUPABASE_KEY, "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return 200 <= response.status < 500
+    except urllib.error.HTTPError:
+        # Un 4xx tambien demuestra que el servidor esta accesible.
+        return True
 
 
 def pair_device(code, name):
@@ -615,7 +642,9 @@ def protection_status():
             r"Software\Microsoft\Windows\CurrentVersion\Run",
         ) as key:
             value, _ = winreg.QueryValueEx(key, RUN_KEY)
-            run_ok = bool(value)
+            run_ok = bool(value) and os.path.normcase(value.strip()) == os.path.normcase(
+                exe_command().strip()
+            )
     except OSError:
         pass
 
@@ -810,14 +839,14 @@ class SetupWindow:
 
         win = tk.Toplevel(app.root)
         self.win = win
-        win.title("Control Parental - Configurar PC")
+        win.title(f"Control Parental v{VERSION} - Configurar PC")
         win.configure(bg="#f6faf8")
         win.resizable(False, False)
         win.attributes("-topmost", True)
 
         pad = {"padx": 26}
         tk.Label(
-            win, text="Control Parental", bg="#f6faf8", fg="#1e6f5c",
+            win, text=f"Control Parental v{VERSION}", bg="#f6faf8", fg="#1e6f5c",
             font=("Segoe UI", 18, "bold"),
         ).pack(pady=(16, 2), **pad)
         tk.Label(
@@ -840,7 +869,10 @@ class SetupWindow:
         form.pack(padx=26, fill="x")
 
         self.name = self.field(form, "Nombre del equipo", self.store.get("name") or _platform.node())
-        self.code = self.field(form, "Código del panel", "", hint="8 caracteres que genera el panel")
+        self.code = self.field(
+            form, "Código del panel", "",
+            hint="8 caracteres que genera el panel (vence en 1 hora)",
+        )
         self.pin = self.field(form, "PIN del padre", "", secret=True, hint="4 a 8 números")
         self.pin2 = self.field(form, "Repetir PIN", "", secret=True)
 
@@ -877,19 +909,40 @@ class SetupWindow:
         )
         self.protect.pack(padx=26, pady=(2, 1), fill="x")
 
+        tools = tk.Frame(win, bg="#f6faf8")
+        tools.pack(pady=(1, 0))
+
         self.repair_btn = tk.Button(
-            win, text="Reparar protección", command=self.repair,
+            tools, text="Reparar protección", command=self.repair,
             font=("Segoe UI", 10), bg="#e8f3ee", fg="#1e6f5c",
             activebackground="#d7ebe2", activeforeground="#1e6f5c",
             disabledforeground="#9fb3ab", relief="flat", cursor="hand2", pady=3,
             state="normal" if self.store.get("paired") else "disabled",
         )
-        self.repair_btn.pack(pady=(1, 0))
+        self.repair_btn.pack(side="left", padx=(0, 6))
+
+        self.test_btn = tk.Button(
+            tools, text="Probar conexión", command=self.test_connection,
+            font=("Segoe UI", 10), bg="#e8f3ee", fg="#1e6f5c",
+            activebackground="#d7ebe2", activeforeground="#1e6f5c",
+            relief="flat", cursor="hand2", pady=3,
+        )
+        self.test_btn.pack(side="left")
+
+        tk.Label(
+            win,
+            text=(
+                "Puedes cerrar esta ventana: el programa sigue en segundo plano. "
+                "Si aún no está vinculado, el control no se aplica."
+            ),
+            bg="#f6faf8", fg="#7a8f87", font=("Segoe UI", 8),
+            wraplength=360, justify="left",
+        ).pack(padx=26, pady=(6, 0), fill="x")
 
         tk.Button(
             win, text="Cerrar", command=self.close, font=("Segoe UI", 10),
             bg="#f6faf8", fg="#4b635b", relief="flat", cursor="hand2",
-        ).pack(pady=(0, 10))
+        ).pack(pady=(0, 8))
 
         win.update_idletasks()
         x = (win.winfo_screenwidth() - win.winfo_width()) // 2
@@ -924,7 +977,39 @@ class SetupWindow:
             if error:
                 text += f"\nÚltimo error: {error}"
             return text
-        return "Aún no está vinculado. Genera un código en el panel del padre y escríbelo aquí."
+        return (
+            "Aún no está vinculado: el control no está activo.\n"
+            "Genera un código en el panel del padre (vence en 1 hora) y escríbelo aquí."
+        )
+
+    def test_connection(self):
+        self.test_btn.config(state="disabled", text="Comprobando…")
+        self.status.config(
+            text="Comprobando conexión con el servidor…", fg="#4b635b"
+        )
+        threading.Thread(target=self._test_connection, daemon=True).start()
+
+    def _test_connection(self):
+        try:
+            if self.store.get("paired"):
+                sync_once(self.store)
+                message = (
+                    "Conexión correcta. La PC ya quedó marcada en línea en el panel."
+                )
+            else:
+                server_reachable()
+                message = (
+                    "El servidor responde. Falta vincular la PC con el código del panel."
+                )
+        except Exception as exc:  # noqa: BLE001
+            message = f"No se pudo conectar: {str(exc)[:180]}"
+        self.app.root.after(0, lambda m=message: self._test_done(m))
+
+    def _test_done(self, message):
+        self.test_btn.config(state="normal", text="Probar conexión")
+        ok = "correcta" in message or "responde" in message
+        self.status.config(text=message, fg="#1e6f5c" if ok else "#a33b3b")
+        self.info.config(text=self.status_text())
 
     def protection_text(self):
         if not self.store.get("paired"):
@@ -1120,6 +1205,133 @@ def already_running():
     return ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
 
 
+def release_mutex():
+    global _mutex_handle
+    if _mutex_handle:
+        try:
+            kernel32.CloseHandle(_mutex_handle)
+        except Exception:  # noqa: BLE001
+            pass
+        _mutex_handle = None
+
+
+def request_setup():
+    """Pide a la instancia que ya esta abierta que muestre la configuracion."""
+    try:
+        os.makedirs(BASE_DIR, exist_ok=True)
+        with open(SETUP_FLAG, "w", encoding="utf-8") as fh:
+            fh.write("1")
+    except OSError:
+        pass
+
+
+def other_instance_pids():
+    """PIDs de otras copias del agente en esta sesion de Windows."""
+    try:
+        result = subprocess.run(
+            [
+                "tasklist", "/FI", "IMAGENAME eq ControlParentalPC.exe",
+                "/FO", "CSV", "/NH",
+            ],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=15,
+            creationflags=0x08000000,
+        )
+        pids = []
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if not line or line.upper().startswith("INFO:"):
+                continue
+            parts = [part.strip().strip('"') for part in line.split('","')]
+            if len(parts) >= 2 and parts[1].isdigit():
+                pid = int(parts[1])
+                if pid != os.getpid():
+                    pids.append(pid)
+        return pids
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def stop_other_instances():
+    """Cierra la version anterior para poder reemplazar el ejecutable."""
+    pids = other_instance_pids()
+    for pid in pids:
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/F"],
+                capture_output=True,
+                timeout=15,
+                creationflags=0x08000000,
+            )
+            log(f"instancia anterior cerrada (PID {pid})")
+        except Exception as exc:  # noqa: BLE001
+            log(f"no se pudo cerrar la instancia {pid}: {exc}")
+
+    for _ in range(50):
+        if not other_instance_pids():
+            return True
+        time.sleep(0.1)
+    return not other_instance_pids()
+
+
+def install_update(open_setup=False):
+    """
+    Reemplaza la copia estable por este ejecutable (por ejemplo, al abrir una
+    version nueva desde Descargas) y arranca la copia nueva.
+    """
+    log(f"actualizando el agente a v{VERSION} desde {sys.executable}")
+
+    # No permitir que una copia vieja de Descargas baje la version instalada.
+    try:
+        stored_version = Store().get("agent_version") or ""
+    except Exception:  # noqa: BLE001
+        stored_version = ""
+    if stored_version and version_tuple(VERSION) < version_tuple(stored_version):
+        log(
+            f"no se actualiza: la version instalada ({stored_version}) "
+            f"es mas nueva que {VERSION}"
+        )
+        return False
+
+    if not stop_other_instances():
+        log("no se pudieron cerrar todas las instancias anteriores")
+        return False
+
+    try:
+        os.makedirs(BASE_DIR, exist_ok=True)
+        temporary = INSTALL_EXE + ".new"
+        shutil.copy2(sys.executable, temporary)
+        os.replace(temporary, INSTALL_EXE)
+        log(f"copia estable actualizada en {INSTALL_EXE}")
+    except OSError as exc:
+        log(f"no se pudo actualizar la copia estable: {exc}")
+        return False
+
+    # Nuestro propio mutex impediria que arranque la copia nueva.
+    release_mutex()
+    install_autostart()
+
+    try:
+        paired = bool(Store().get("paired"))
+    except Exception:  # noqa: BLE001
+        paired = False
+
+    arguments = ["--setup"] if (open_setup or not paired) else ["--run"]
+    try:
+        subprocess.Popen(
+            [INSTALL_EXE] + arguments,
+            close_fds=True,
+            creationflags=0x08000000,
+        )
+        log("nueva version iniciada")
+        return True
+    except OSError as exc:
+        log(f"no se pudo iniciar la nueva version: {exc}")
+        return False
+
+
 def main():
     os.makedirs(BASE_DIR, exist_ok=True)
     args = [arg.lower() for arg in sys.argv[1:]]
@@ -1137,22 +1349,53 @@ def main():
         log("selftest ok")
         return
 
-    if already_running():
-        if "--setup" in args:
-            try:
-                with open(SETUP_FLAG, "w", encoding="utf-8") as fh:
-                    fh.write("1")
-            except OSError:
-                pass
+    frozen = bool(getattr(sys, "frozen", False))
+    running = already_running()
+
+    if running:
+        same_install = frozen and os.path.normcase(
+            os.path.abspath(sys.executable)
+        ) == os.path.normcase(INSTALL_EXE)
+
+        # Si abrieron una copia nueva desde Descargas, actualizarla y arrancar.
+        if frozen and not same_install and ("--setup" in args or not args):
+            install_update(open_setup=True)
+            return
+
+        # La tarea programada arranca con --run cada minuto: si ya estamos
+        # abiertos, salir en silencio (no abrir la ventana cada minuto).
+        if "--run" in args and "--setup" not in args:
+            return
+
+        # Doble clic o --setup: pedir a la instancia abierta que muestre la
+        # ventana de configuracion.
+        request_setup()
+        log("ya habia una instancia abierta; se pidio abrir la configuracion")
         return
 
     ensure_installed()
-    store = Store()
-    log(f"agente iniciado usuario={os.environ.get('USERNAME', '')} admin={is_admin()}")
-    if "--run" in args and not store.get("paired"):
-        log("iniciado sin vincular; no hay control hasta vincular")
+    if frozen:
+        # Dejar el arranque automatico listo desde el primer momento, incluso
+        # antes de vincular. Asi la ventana de configuracion vuelve a salir.
+        # Solo se repara si falta o si apunta a otra copia del programa.
+        run_ok, task_ok = protection_status()
+        if not (run_ok and task_ok):
+            install_autostart()
 
-    show_setup = "--setup" in args or (not store.get("paired") and "--run" not in args)
+    store = Store()
+    if store.get("agent_version") != VERSION:
+        store.update(agent_version=VERSION)
+        store.save()
+    log(
+        f"agente v{VERSION} iniciado usuario={os.environ.get('USERNAME', '')} "
+        f"admin={is_admin()}"
+    )
+    if "--run" in args and not store.get("paired"):
+        log("iniciado sin vincular; se abrira la configuracion")
+
+    # Sin argumentos = el usuario hizo doble clic: mostrar siempre la ventana.
+    # Con --run (arranque automatico) tambien se muestra mientras no este vinculado.
+    show_setup = "--setup" in args or not args or not store.get("paired")
     app = AgentApp(store, show_setup=show_setup)
 
     threading.Thread(target=clock_loop, args=(store,), daemon=True).start()
