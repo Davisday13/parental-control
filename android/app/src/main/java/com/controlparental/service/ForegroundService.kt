@@ -74,6 +74,12 @@ class ForegroundService : Service() {
                 val interactive =
                     (getSystemService(PowerManager::class.java))?.isInteractive ?: true
 
+                // Respaldo del servicio de accesibilidad: cuenta el audio que
+                // sigue sonando con la pantalla apagada y lo corta al agotar
+                // el tiempo, aunque el telefono este en reposo.
+                UsageClock.tick()
+                AppRules.enforceMediaLimit(this@ForegroundService)
+
                 if (interactive) {
                     pollConfig()
                     // Subida completa de uso cada ~6 min (24 ticks de 15 s).
@@ -98,6 +104,7 @@ class ForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        UsageClock.init(this)
         createChannel()
 
         val openApp = PendingIntent.getActivity(

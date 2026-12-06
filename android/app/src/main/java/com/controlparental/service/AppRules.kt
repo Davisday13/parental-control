@@ -1,6 +1,8 @@
 package com.controlparental.service
 
 import android.content.Context
+import android.media.AudioManager
+import android.view.KeyEvent
 import com.controlparental.data.Prefs
 import java.util.Calendar
 
@@ -13,6 +15,7 @@ object AppRules {
 
     private var totalCached = 0L
     private var totalCachedAt = 0L
+    private var lastMediaPauseAt = 0L
 
     fun limitMinutes(pkg: String): Int = Prefs.limits()[pkg] ?: 0
 
@@ -97,6 +100,60 @@ object AppRules {
             return "Se acabó el tiempo de ${UsageTracker.labelFor(context, pkg)} por hoy"
         }
         return null
+    }
+
+    /**
+     * Con la pantalla apagada o la app en segundo plano, la unica forma de
+     * seguir "usando" el telefono es que quede audio sonando (YouTube,
+     * Spotify, TikTok...). Si ya no queda tiempo, o el padre bloqueo el
+     * telefono, o es hora de descansar, se pausa esa reproduccion.
+     */
+    fun enforceMediaLimit(context: Context) {
+        if (Prefs.paused) return
+
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return
+        val playing = try {
+            audio.isMusicActive
+        } catch (_: Exception) {
+            false
+        }
+        if (!playing) return
+
+        val pkg = UsageClock.mediaPackage()
+        val locked = Prefs.locked && !Prefs.inLockGrace
+        val appReached = pkg.isNotBlank() && limitMinutes(pkg) > 0 &&
+            usageSeconds(context, pkg) >= limitMinutes(pkg) * 60L
+        val phoneReached = phoneLimitReached(context) && !Prefs.inPhoneGrace
+        val bedtime = isBedtimeNow()
+
+        if (!locked && !appReached && !phoneReached && !bedtime) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastMediaPauseAt < 3000) return
+        lastMediaPauseAt = now
+        stopMediaPlayback(context)
+    }
+
+    /** Pausa la musica que este sonando ahora mismo, si hay alguna. */
+    fun stopMediaPlayback(context: Context) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return
+        val playing = try {
+            audio.isMusicActive
+        } catch (_: Exception) {
+            false
+        }
+        if (!playing) return
+        try {
+            audio.dispatchMediaKeyEvent(
+                KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE)
+            )
+            audio.dispatchMediaKeyEvent(
+                KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE)
+            )
+        } catch (_: Exception) {
+        }
     }
 
     fun isBedtimeNow(): Boolean {

@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "1.6.1",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.1/controlparental-v1.6.1.apk",
-  "sha256": "403ab85ef0968d8ae353b6c380f5c9cadc0c3d60755ba8e6eba723e7b7353520",
-  "notes": "El tiempo del telefono ahora cuenta solo juegos y apps de internet. Google Play, los servicios de Google y las apps del sistema ya no gastan el tiempo del nino. Cuentan los navegadores (Chrome, Edge, Firefox...), redes sociales, video, noticias, mapas y las apps instaladas por el nino. El total del panel y el bloqueo usan la misma regla."
+  "versionCode": 19,
+  "versionName": "1.6.2",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.2/controlparental-v1.6.2.apk",
+  "sha256": "133139d9aff07cc88cadbaf63c46adb23a2231d56aa8bb556cd1172818df7030",
+  "notes": "El telefono ahora tambien cuenta y corta el uso con la pantalla apagada: si el nino deja sonando YouTube, Spotify o TikTok en segundo plano, esos minutos gastan su tiempo y la reproduccion se pausa al agotarse. Ademas, el bloqueo vigila ventanas flotantes, pantalla dividida y el modo imagen en imagen (PiP), y la pantalla de 'Telefono bloqueado' ya no se quita pulsando Inicio."
 }

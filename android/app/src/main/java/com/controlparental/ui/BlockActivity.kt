@@ -102,6 +102,11 @@ class BlockActivity : AppCompatActivity() {
         if (!shouldStayBlocked()) finish()
     }
 
+    override fun onPause() {
+        LockScreen.pause(this)
+        super.onPause()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(watcher)
         LockScreen.detach(this)
@@ -188,6 +193,9 @@ class BlockActivity : AppCompatActivity() {
 object LockScreen {
 
     private var current: WeakReference<BlockActivity>? = null
+    private var visible = false
+
+    fun isVisible(): Boolean = visible && current?.get() != null
 
     fun show(context: Context, message: String?) {
         val intent = Intent(context, BlockActivity::class.java).apply {
@@ -203,6 +211,7 @@ object LockScreen {
     }
 
     fun hide() {
+        visible = false
         try {
             current?.get()?.finish()
         } catch (_: Exception) {
@@ -211,19 +220,28 @@ object LockScreen {
 
     fun attach(activity: BlockActivity) {
         current = WeakReference(activity)
+        visible = true
+    }
+
+    fun pause(activity: BlockActivity) {
+        if (current?.get() === activity) visible = false
     }
 
     fun detach(activity: BlockActivity) {
-        if (current?.get() === activity) current = null
+        if (current?.get() === activity) {
+            current = null
+            visible = false
+        }
     }
 
     /** Apps que siguen funcionando con el telefono bloqueado. */
     fun isAllowedWhileLocked(pkg: String): Boolean {
         val p = pkg.lowercase(Locale.ROOT)
 
+        // La pantalla de bloqueo del sistema y la barra de notificaciones
+        // tienen que seguir funcionando; el inicio NO: si el nino pulsa
+        // "Inicio" estando bloqueado, se vuelve a mostrar esta pantalla.
         if (p == "com.android.systemui") return true
-        if (p.contains("launcher")) return true
-        if (p.endsWith(".home")) return true
 
         // Telefono y emergencias
         return p == "com.android.dialer" ||

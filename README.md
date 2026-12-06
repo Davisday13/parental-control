@@ -16,6 +16,12 @@ Esta versión es una app **nueva y separada**. No toca ni reutiliza el código d
   y un campo de minutos por app.
 - Bloquea una app cuando se agota su límite diario o durante el horario de descanso
   (servicio de accesibilidad que solo lee el **paquete** de la app en primer plano).
+- **Cuenta el uso con la pantalla apagada**: si el niño deja sonando YouTube, Spotify,
+  TikTok u otra app en segundo plano, esos minutos gastan su tiempo. Al agotarse, la
+  reproducción se pausa, aunque el teléfono esté bloqueado.
+- **Bloqueo de ventanas flotantes**: además de la app principal, revisa pantalla
+  dividida, ventanas flotantes y el modo imagen en imagen (PiP). Pulsar **Inicio** no
+  quita la pantalla de *teléfono bloqueado*.
 - El padre entra al panel web, ve el uso del día y configura límites y horarios.
 - El teléfono muestra una **notificación permanente** de que el control está activo.
 - **Protección con PIN + administrador del dispositivo**: sin el PIN del padre no se
@@ -347,6 +353,14 @@ pulsa **Sincronizar ahora** en la app del teléfono.
 4. Si pone **El padre puso el teléfono en pausa**, quita la pausa en el panel.
 5. Después de cada actualización hay que volver a activar la accesibilidad (Android la
    apaga sola), porque si no los límites dejan de aplicarse.
+6. **Con la pantalla apagada** el tiempo avanza si queda audio sonando (YouTube,
+   Spotify, TikTok…). Si el niño vuelve a darle reproducir después de agotarse,
+   la app lo vuelve a pausar en pocos segundos. Para que esto funcione, la
+   accesibilidad y el servicio en primer plano deben seguir activos.
+7. Si el niño intenta seguir con una **ventanita flotante, pantalla dividida o
+   imagen en imagen**, la app también la detecta y la corta. Si aun así ves una
+   app abierta, revisa que la accesibilidad siga activa y que el teléfono no esté
+   en **modo seguro**.
 
 ---
 

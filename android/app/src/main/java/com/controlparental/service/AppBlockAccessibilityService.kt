@@ -7,7 +7,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.controlparental.data.Prefs
@@ -16,11 +18,12 @@ import com.controlparental.ui.TimeUpActivity
 import java.util.Locale
 
 /**
- * Servicio de accesibilidad que SOLO mira el paquete de la app en primer plano
- * para aplicar limites de tiempo y horario de descanso.
+ * Servicio de accesibilidad que mira el paquete de las ventanas visibles para
+ * aplicar limites de tiempo y horario de descanso.
  *
- * No lee texto, ni mensajes, ni contenido de la pantalla
- * (canRetrieveWindowContent = false en accessibility_service_config.xml).
+ * No guarda texto, mensajes ni contenido de la pantalla. Solo usa el nombre
+ * del paquete y, para los dialogos de desinstalacion, busca palabras como
+ * "desinstalar" en la ventana activa.
  */
 class AppBlockAccessibilityService : AccessibilityService() {
 
@@ -31,6 +34,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var lastGuardAt = 0L
     private var lastLockShownAt = 0L
     private var lastPhoneShownAt = 0L
+    private var lastWindowsCheckAt = 0L
 
     /**
      * Revisa aunque el nino no cambie de ventana. Cada 5 s si la app abierta
@@ -39,21 +43,32 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private val ticker = object : Runnable {
         override fun run() {
             UsageClock.tick()
-            evaluate(foregroundPackage)
+            AppRules.enforceMediaLimit(this@AppBlockAccessibilityService)
+            evaluateVisibleWindows()
             handler.postDelayed(this, tickDelay())
         }
     }
 
     private fun tickDelay(): Long {
-        val limited = AppRules.limitMinutes(foregroundPackage) > 0
+        val limited = AppRules.limitMinutes(foregroundPackage) > 0 ||
+            Prefs.limits().isNotEmpty()
         val phoneLimit = Prefs.phoneLimitMinutes > 0
-        return if (limited || phoneLimit || AppRules.isBedtimeNow()) 5_000 else 20_000
+        return if (limited || phoneLimit || Prefs.locked || AppRules.isBedtimeNow()) {
+            5_000
+        } else {
+            20_000
+        }
     }
 
     /** El panel cambio algo: aplicarlo ya, sin esperar a la proxima ventana. */
     private val configReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             evaluate(foregroundPackage)
+            // El panel pudo bloquear o cambiar un limite con una ventanita
+            // abierta: revisar tambien PiP/pantalla dividida sin esperar.
+            lastWindowsCheckAt = 0
+            evaluateVisibleWindows()
+            AppRules.enforceMediaLimit(this@AppBlockAccessibilityService)
         }
     }
 
@@ -77,7 +92,16 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
+
+        // Una ventana cambio de tamano, se abrio una ventanita flotante o
+        // entro en modo imagen en imagen (PiP). Revisar todas las visibles.
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            evaluateVisibleWindows()
+            return
+        }
+
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isBlank()) return
@@ -91,6 +115,73 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
         foregroundPackage = pkg
         evaluate(pkg)
+    }
+
+    /**
+     * Ademas de la app en primer plano, mira las demas ventanas visibles:
+     * pantalla dividida, ventanas flotantes y el modo imagen en imagen.
+     * Antes una app que seguia visible en una ventanita se escapaba del
+     * bloqueo porque solo se miraba el "cambio de ventana" principal.
+     */
+    private fun evaluateVisibleWindows() {
+        // Las animaciones de PiP y de pantalla dividida generan muchos
+        // eventos: no hace falta revisar mas de dos veces por segundo.
+        val now = System.currentTimeMillis()
+        if (now - lastWindowsCheckAt < 500) return
+        lastWindowsCheckAt = now
+
+        val candidates = LinkedHashSet<String>()
+        if (foregroundPackage.isNotBlank()) candidates.add(foregroundPackage)
+        candidates.addAll(visiblePackages())
+
+        val locked = Prefs.locked && !Prefs.inLockGrace
+        val phoneLimited = AppRules.phoneLimitReached(this) && !Prefs.inPhoneGrace
+        val bedtime = AppRules.isBedtimeNow()
+
+        for (pkg in candidates) {
+            if (pkg.isBlank()) continue
+            if (pkg == packageName) continue
+            if (pkg == "com.android.systemui" || pkg == "android") continue
+
+            val hasLimit = AppRules.limitMinutes(pkg) > 0
+            if (!locked && !phoneLimited && !bedtime && !hasLimit) continue
+            evaluate(pkg)
+        }
+    }
+
+    /** Paquetes de todas las ventanas visibles (incluye PiP y pantalla dividida). */
+    private fun visiblePackages(): List<String> {
+        val result = LinkedHashSet<String>()
+        val wins = try {
+            windows
+        } catch (_: Exception) {
+            null
+        } ?: return emptyList()
+
+        for (window in wins) {
+            val pip = try {
+                window.isInPictureInPictureMode
+            } catch (_: Exception) {
+                false
+            }
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION && !pip) continue
+
+            val root = try {
+                window.root
+            } catch (_: Exception) {
+                null
+            } ?: continue
+
+            try {
+                root.packageName?.toString()?.takeIf { it.isNotBlank() }?.let { result.add(it) }
+            } finally {
+                try {
+                    root.recycle()
+                } catch (_: Exception) {
+                }
+            }
+        }
+        return result.toList()
     }
 
     /**
@@ -232,6 +323,12 @@ class AppBlockAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun isScreenOn(): Boolean {
+        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            ?: return true
+        return power.isInteractive
+    }
+
     private fun isSettings(pkgLower: String): Boolean {
         return pkgLower == "com.android.settings" ||
             pkgLower == "com.android.settings.intelligence" ||
@@ -267,6 +364,17 @@ class AppBlockAccessibilityService : AccessibilityService() {
         if (pkg == packageName) return          // deja usar esta app
         if (pkg == "com.android.systemui") return
 
+        // Con la pantalla apagada no se abre ninguna pantalla: eso encenderia
+        // el telefono. El audio se corta desde el vigilante de segundo plano.
+        if (!isScreenOn()) {
+            if (Prefs.locked || phoneLimited ||
+                AppRules.blockReason(this, pkg) != null
+            ) {
+                AppRules.stopMediaPlayback(this)
+            }
+            return
+        }
+
         // Bloqueo total pedido por el padre desde el panel.
         if (Prefs.locked) {
             if (Prefs.inLockGrace) {
@@ -278,7 +386,8 @@ class AppBlockAccessibilityService : AccessibilityService() {
                 val now = System.currentTimeMillis()
                 if (now - lastLockShownAt > 1000) {
                     lastLockShownAt = now
-                    LockScreen.show(this, Prefs.lockMessage)
+                    AppRules.stopMediaPlayback(this)
+                    if (!LockScreen.isVisible()) LockScreen.show(this, Prefs.lockMessage)
                 }
                 return
             }
@@ -295,7 +404,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
                 val now = System.currentTimeMillis()
                 if (now - lastPhoneShownAt > 1000) {
                     lastPhoneShownAt = now
-                    LockScreen.show(this, AppRules.phoneLimitMessage())
+                    AppRules.stopMediaPlayback(this)
+                    if (!LockScreen.isVisible()) {
+                        LockScreen.show(this, AppRules.phoneLimitMessage())
+                    }
                 }
                 return
             }
@@ -310,10 +422,13 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
         // Pantalla completa explicando por que no puede seguir. Si Android no
         // deja abrirla, al menos se vuelve al inicio.
-        if (!TimeUpActivity.show(this, pkg, reason)) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
+        AppRules.stopMediaPlayback(this)
+        if (!TimeUpActivity.isShowing(pkg)) {
+            if (!TimeUpActivity.show(this, pkg, reason)) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+            }
+            toast(reason)
         }
-        toast(reason)
     }
 
     private fun toast(message: String) {

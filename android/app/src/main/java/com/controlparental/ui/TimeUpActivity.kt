@@ -76,8 +76,19 @@ class TimeUpActivity : AppCompatActivity() {
         handler.postDelayed(watcher, 3000)
     }
 
+    override fun onResume() {
+        super.onResume()
+        showingFor = pkg
+    }
+
+    override fun onPause() {
+        if (showingFor == pkg) showingFor = ""
+        super.onPause()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(watcher)
+        if (showingFor == pkg) showingFor = ""
         super.onDestroy()
     }
 
@@ -102,6 +113,12 @@ class TimeUpActivity : AppCompatActivity() {
     companion object {
         private const val EXTRA_PACKAGE = "package"
         private const val EXTRA_REASON = "reason"
+
+        @Volatile
+        private var showingFor = ""
+
+        /** True si esta pantalla ya esta delante para esa app. */
+        fun isShowing(pkg: String): Boolean = showingFor == pkg
 
         /** Abre la pantalla. Devuelve false si Android no dejo mostrarla. */
         fun show(context: Context, pkg: String, reason: String): Boolean {
