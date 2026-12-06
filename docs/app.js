@@ -211,7 +211,7 @@
 
   /* ---------- dispositivos ---------- */
 
-  async function loadDevices() {
+  async function loadDevices(preferredId) {
     const { data: rows, error } = await db
       .from("devices")
       .select("*")
@@ -234,7 +234,9 @@
     }
 
     const stillExists = current && devices.some((d) => d.id === current.id);
-    const targetId = stillExists ? current.id : devices[0].id;
+    const targetId = preferredId && devices.some((d) => d.id === preferredId)
+      ? preferredId
+      : stillExists ? current.id : devices[0].id;
     selectDevice(targetId);
   }
 
@@ -242,7 +244,12 @@
     const list = $("deviceList");
     list.innerHTML = devices.map((d) => `
       <li data-id="${d.id}" class="${current && current.id === d.id ? "active" : ""}">
-        <span>${escapeHtml(d.name)}</span>
+        <span class="device-name">
+          ${escapeHtml(d.name)}
+          <small class="device-state ${isOnline(d) ? "online" : ""}">
+            ${d.last_seen ? (isOnline(d) ? "En línea" : "Desconectado") : "Sin vincular"}
+          </small>
+        </span>
         <span class="dot ${isOnline(d) ? "online" : ""}"
               title="${d.last_seen ? (isOnline(d) ? "En línea" : "Desconectado") : "Sin vincular"}"></span>
       </li>
@@ -251,6 +258,11 @@
     list.querySelectorAll("li").forEach((li) => {
       li.addEventListener("click", () => selectDevice(li.dataset.id));
     });
+
+    const active = list.querySelector("li.active");
+    if (active && active.scrollIntoView) {
+      active.scrollIntoView({ block: "nearest" });
+    }
   }
 
   function selectDevice(id) {
@@ -572,7 +584,8 @@
     $("pairingBox").classList.remove("hidden");
     $("newDeviceName").value = "";
     toast("Código generado");
-    await loadDevices();
+    // Mostrar el dispositivo recién creado, no el que estaba seleccionado.
+    await loadDevices(row.device_id);
   }
 
   async function togglePause() {

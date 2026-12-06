@@ -116,6 +116,9 @@ button.danger { color: var(--danger); }
 .device-list li.active { background: #e6f1ec; border-color: #cfe3d9; }
 .device-list .dot { width: 8px; height: 8px; border-radius: 50%; background: #b9c2be; align-self: center; }
 .device-list .dot.online { background: #2e9e6b; }
+.device-list .device-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.device-list .device-state { font-size: 11px; color: #7a8f87; font-weight: 400; }
+.device-list .device-state.online { color: #2e9e6b; }
 
 .pairing { margin-top: 12px; padding: 12px; background: #f6f9f8; border-radius: 10px; }
 .pairing-code {
