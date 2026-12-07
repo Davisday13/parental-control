@@ -43,7 +43,7 @@ SUPABASE_URL = "https://ijqexuilgougtnkrdmdx.supabase.co"
 SUPABASE_KEY = "sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7"
 
 APP_TITLE = "Control Parental"
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 TASK_NAME = "ControlParentalPC"
 
 
@@ -58,7 +58,8 @@ def version_tuple(value):
     return tuple(parts)
 RUN_KEY = "ControlParentalPC"
 PC_PACKAGE = "windows.pc"
-GRACE_MINUTES = 15
+# Tiempo que el PIN del padre desbloquea la PC (el telefono sigue con 15).
+GRACE_MINUTES = 60
 
 BASE_DIR = os.path.join(
     os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
@@ -415,6 +416,15 @@ def valid_pin(pin):
     return pin.isdigit() and 4 <= len(pin) <= 8
 
 
+def grant_grace(store, minutes=None):
+    """Deja pasar el control durante `minutes` (por defecto GRACE_MINUTES)."""
+    until = time.time() + (minutes or GRACE_MINUTES) * 60
+    store.update(grace_until=until)
+    store.save()
+    log(f"desbloqueado con PIN hasta {datetime.fromtimestamp(until):%H:%M}")
+    return until
+
+
 # ---------------------------------------------------------------------------
 # Arranque automatico
 # ---------------------------------------------------------------------------
@@ -741,9 +751,12 @@ class BlockWindow:
         used = int(self.store.get("seconds") or 0)
         limit = int(self.store.get("phone_limit_minutes") or 0)
         if limit > 0:
-            detail = f"Hoy usó {used // 3600} h {(used % 3600) // 60} min de {limit} min."
+            detail = (
+                f"Hoy usó {used // 3600} h {(used % 3600) // 60} min de {limit} min.\n"
+                "Pide el PIN a tu papá o mamá para 1 hora más."
+            )
         else:
-            detail = "Pide el PIN a tu papá o mamá para seguir usando la PC."
+            detail = "Pide el PIN a tu papá o mamá para seguir usando la PC 1 hora más."
         tk.Label(
             box, text=detail, bg="#0b1a16", fg="#9fb3ab",
             font=("Segoe UI", 14),
@@ -807,10 +820,7 @@ class BlockWindow:
         pin = self.entry.get().strip()
         self.entry.delete(0, "end")
         if check_pin(self.store, pin):
-            until = time.time() + GRACE_MINUTES * 60
-            self.store.update(grace_until=until)
-            self.store.save()
-            log(f"desbloqueado con PIN hasta {datetime.fromtimestamp(until):%H:%M}")
+            grant_grace(self.store)
             self.app.clear_block()
             return
 

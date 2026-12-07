@@ -37,6 +37,9 @@ programa cierra la versión anterior, se copia a
 - Deja de contar tras 15 minutos sin actividad, salvo que haya una ventana a
   pantalla completa (video o juego).
 - Sincroniza con el panel cada 60 segundos.
+- Al bloquear (tiempo agotado, horario de descanso o bloqueo del panel) pide el
+  PIN del padre; al escribirlo deja usar la PC **1 hora**. Al terminar esa hora
+  vuelve a bloquear si la causa sigue activa.
 - Se registra en `HKCU\...\Run` y crea la tarea programada `ControlParentalPC`
   (cada minuto) para volver a abrirse si alguien lo cierra.
 - La configuración y el contador están en

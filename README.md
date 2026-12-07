@@ -246,8 +246,9 @@ El panel también puede controlar el tiempo de una PC con Windows 10 u 11:
    abrirse si alguien lo cierra (tarea programada `ControlParentalPC`).
 
 Qué aplica: el límite diario de la PC, el horario de descanso, **Pausar** y
-**Bloquear equipo**. Al llegar al límite muestra una pantalla completa que solo
-se quita con el PIN del padre (da 15 minutos de gracia).
+**Bloquear equipo**. Al llegar al límite (o al horario de descanso) muestra una
+pantalla completa que solo se quita con el PIN del padre, que da **1 hora** de
+uso en la PC (en el teléfono son 15 minutos).
 
 > El niño debe usar una **cuenta de Windows que no sea administrador**. Con una
 > cuenta normal no puede desinstalarlo; con una de administrador sí podría
