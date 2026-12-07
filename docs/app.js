@@ -661,7 +661,7 @@
     const goingToLock = !current.locked;
     if (goingToLock) {
       const detail = isPc
-        ? "Se mostrará una pantalla de bloqueo y no podrá usar la PC hasta que lo desbloquees aquí."
+        ? "Se mostrará una pantalla de bloqueo en la cuenta de Windows donde está vinculada la PC. La orden puede tardar hasta 15 segundos."
         : "Se mostrará una pantalla de advertencia y no podrá usar ninguna app (solo llamadas y emergencias). Para desbloquearlo, vuelve aquí.";
       const ok = confirm(`¿Bloquear ${device} de ${current.name}?\n\n${detail}`);
       if (!ok) return;
@@ -684,7 +684,7 @@
 
     toast(
       goingToLock
-        ? (isPc ? "PC bloqueada" : "Teléfono bloqueado")
+        ? (isPc ? "PC bloqueada: se aplica en menos de 15 segundos" : "Teléfono bloqueado")
         : (isPc ? "PC desbloqueada" : "Teléfono desbloqueado")
     );
     await loadDevices();
