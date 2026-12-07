@@ -334,6 +334,19 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .phone-bar.full > span { background: var(--danger); }
 .danger-text { color: var(--danger) !important; font-weight: 600; }
 
+/* Resumen del control de la PC, dentro de "Uso de hoy". */
+.pc-summary { margin: 6px 0 16px; }
+.pc-summary strong {
+  font-size: 24px;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.pc-summary strong.muted { color: var(--muted); font-size: 19px; }
+.pc-summary .pc-bar { margin-top: 10px; height: 9px; }
+.pc-summary .pc-bar.full > span { background: var(--danger); }
+.pc-summary p { margin: 10px 0 0; }
+
 /* Tarjeta compacta del tiempo total, en la columna izquierda. */
 .phone-card { padding: 14px; }
 .phone-card h2 { font-size: 15px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }

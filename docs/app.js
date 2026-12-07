@@ -361,10 +361,61 @@
     return data.usage.filter((u) => isCountedPackage(u.package));
   }
 
+  function isPcDevice() {
+    return !!current && current.platform === "windows";
+  }
+
+  /**
+   * En la PC el panel muestra el total del día y el límite, porque el agente
+   * cuenta toda la sesión de Windows (no detalla cada programa).
+   */
+  function renderPcSummary(used) {
+    const box = $("pcSummary");
+    if (!box) return;
+
+    const isPc = isPcDevice();
+    box.classList.toggle("hidden", !isPc);
+    if (!isPc) return;
+
+    const limit = Number(current.daily_limit_minutes || 0);
+    const left = $("pcSummaryLeft");
+    const meta = $("pcSummaryMeta");
+    const note = $("pcSummaryNote");
+    const bar = $("pcBar");
+
+    if (limit <= 0) {
+      left.textContent = "Sin límite diario";
+      left.classList.add("muted");
+      left.classList.remove("danger-text");
+      meta.textContent = `Usado hoy: ${formatDuration(used)}`;
+      note.textContent =
+        "Pon un límite en «Tiempo total de la PC», a la izquierda, para que se bloquee sola.";
+      if (bar) bar.parentElement.classList.add("hidden");
+      return;
+    }
+
+    const reached = used >= limit * 60;
+    const remaining = Math.max(0, limit * 60 - used);
+    left.textContent = reached ? "Sin tiempo" : `Le quedan ${formatDuration(remaining)}`;
+    left.classList.remove("muted");
+    left.classList.toggle("danger-text", reached);
+    meta.textContent = `Límite: ${limit} min/día · Usado: ${formatDuration(used)}`;
+    note.textContent = reached
+      ? "Se acabó el tiempo de hoy: la PC queda bloqueada hasta mañana (o hasta que escribas tu PIN)."
+      : "La PC se bloquea sola al llegar al límite o al empezar el horario de descanso.";
+
+    if (bar) {
+      bar.parentElement.classList.remove("hidden");
+      bar.parentElement.classList.toggle("full", reached);
+      bar.style.width = Math.min(100, Math.round((used / (limit * 60)) * 100)) + "%";
+    }
+  }
+
   function renderUsage() {
     const used = countedUsage().filter((u) => u.seconds > 0);
     const total = used.reduce((sum, u) => sum + u.seconds, 0);
     $("usageTotal").textContent = used.length ? `Total: ${formatDuration(total)}` : "";
+    renderPcSummary(total);
 
     const container = $("usageList");
     if (used.length === 0) {
@@ -379,9 +430,12 @@
       const pct = Math.max(2, Math.round((u.seconds / max) * 100));
       const limit = limits[u.package];
       const over = limit && u.seconds >= limit * 60;
+      const name = isPcDevice() && u.package === "windows.pc"
+        ? "Uso de la PC"
+        : labelFor(u.package);
       return `
         <div class="usage-item ${over ? "limit" : ""}">
-          <span class="name">${escapeHtml(labelFor(u.package))}</span>
+          <span class="name">${escapeHtml(name)}</span>
           <span class="time">${formatDuration(u.seconds)}${limit ? ` / ${limit} min` : ""}</span>
           <span class="bar"><span style="width:${pct}%"></span></span>
         </div>`;
