@@ -40,6 +40,9 @@ programa cierra la versión anterior, se copia a
 - Al bloquear (tiempo agotado, horario de descanso o bloqueo del panel) pide el
   PIN del padre; al escribirlo deja usar la PC **1 hora**. Al terminar esa hora
   vuelve a bloquear si la causa sigue activa.
+- Si hay límite diario, muestra un contador flotante en la esquina inferior
+  derecha con los minutos que quedan. Al agotarse el tiempo o bloquearse la PC,
+  el contador se oculta (lo cubre la pantalla de bloqueo).
 - Se registra en `HKCU\...\Run` y crea la tarea programada `ControlParentalPC`
   (cada minuto) para volver a abrirse si alguien lo cierra.
 - La configuración y el contador están en

@@ -43,7 +43,7 @@ SUPABASE_URL = "https://ijqexuilgougtnkrdmdx.supabase.co"
 SUPABASE_KEY = "sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7"
 
 APP_TITLE = "Control Parental"
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 TASK_NAME = "ControlParentalPC"
 
 
@@ -1145,6 +1145,94 @@ class SetupWindow:
             pass
 
 
+class CounterWindow:
+    """Contador flotante con el tiempo que le queda hoy a la PC."""
+
+    def __init__(self, app):
+        self.app = app
+        self.store = app.store
+
+        win = tk.Toplevel(app.root)
+        self.win = win
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.configure(bg="#0f2320")
+        win.protocol("WM_DELETE_WINDOW", lambda: None)
+        win.bind("<Alt-F4>", lambda event: "break")
+
+        self.big = tk.Label(
+            win, text="", bg="#0f2320", fg="#7dd3b0",
+            font=("Segoe UI", 13, "bold"), padx=16,
+        )
+        self.big.pack(pady=(7, 0))
+        self.small = tk.Label(
+            win, text="", bg="#0f2320", fg="#8fa8a0",
+            font=("Segoe UI", 8), padx=16,
+        )
+        self.small.pack(pady=(0, 7))
+
+        self.refresh()
+        self.win.after(120, self.place)
+
+    def place(self):
+        try:
+            self.win.update_idletasks()
+            width = self.win.winfo_reqwidth()
+            height = self.win.winfo_reqheight()
+            x = self.win.winfo_screenwidth() - width - 18
+            y = self.win.winfo_screenheight() - height - 64
+            self.win.geometry(f"{width}x{height}+{x}+{y}")
+        except tk.TclError:
+            pass
+
+    def show(self):
+        try:
+            self.win.deiconify()
+            self.win.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+
+    def hide(self):
+        try:
+            self.win.withdraw()
+        except tk.TclError:
+            pass
+
+    def refresh(self):
+        data = dict(self.store.data)
+        limit = int(data.get("phone_limit_minutes") or 0)
+
+        if data.get("paused"):
+            self.big.config(text="Control en pausa", fg="#c9d8d2")
+            self.small.config(text="sin límite activo")
+            return
+
+        if data.get("grace_until", 0) > time.time():
+            self.big.config(text="Tiempo extra", fg="#7dd3b0")
+            self.small.config(text="desbloqueado con tu PIN")
+            return
+
+        used = int(data.get("seconds") or 0)
+        remaining = max(0, limit * 60 - used)
+        if remaining >= 3600:
+            text = f"Quedan {remaining // 3600} h {(remaining % 3600) // 60} min"
+        elif remaining >= 60:
+            text = f"Quedan {remaining // 60} min"
+        elif remaining > 0:
+            text = "Queda menos de 1 min"
+        else:
+            text = "Tiempo agotado"
+
+        color = "#7dd3b0"
+        if remaining <= 600:
+            color = "#ffcf7a"
+        if remaining <= 180:
+            color = "#ff9a8a"
+
+        self.big.config(text=text, fg=color)
+        self.small.config(text=f"{used // 60} de {limit} min hoy")
+
+
 # ---------------------------------------------------------------------------
 # Aplicacion
 # ---------------------------------------------------------------------------
@@ -1157,6 +1245,7 @@ class AgentApp:
         self.root.title(APP_TITLE)
         self.block = None
         self.setup_win = None
+        self.counter = None
         if show_setup:
             self.root.after(200, self.open_setup)
         self.root.after(1000, self.tick)
@@ -1181,10 +1270,33 @@ class AgentApp:
                     self.block.win.lift()
                 except tk.TclError:
                     pass
+
+            self.update_counter(reason)
         except Exception as exc:  # noqa: BLE001
             log(f"tick: {exc}")
         finally:
             self.root.after(1000, self.tick)
+
+    def update_counter(self, reason):
+        """Muestra el contador solo si la PC esta vinculada, con limite y libre."""
+        data = self.store.data
+        limit = int(data.get("phone_limit_minutes") or 0)
+        visible = bool(data.get("paired")) and limit > 0 and not reason
+
+        if not visible:
+            if self.counter is not None:
+                self.counter.hide()
+            return
+
+        try:
+            if self.counter is None:
+                self.counter = CounterWindow(self)
+            else:
+                self.counter.show()
+                self.counter.refresh()
+        except tk.TclError as exc:
+            log(f"contador: {exc}")
+            self.counter = None
 
     def clear_block(self):
         STATE["blocked"] = False

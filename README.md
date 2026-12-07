@@ -250,6 +250,11 @@ Qué aplica: el límite diario de la PC, el horario de descanso, **Pausar** y
 pantalla completa que solo se quita con el PIN del padre, que da **1 hora** de
 uso en la PC (en el teléfono son 15 minutos).
 
+Mientras haya un límite diario, la PC muestra un **contador flotante** en la
+esquina inferior derecha: *“Quedan 52 min”* y *“7 de 60 min hoy”*. Se pone
+naranja a los 10 minutos y rojo a los 3. Desaparece solo si no hay límite, si
+el control está en pausa o si la PC está bloqueada.
+
 > El niño debe usar una **cuenta de Windows que no sea administrador**. Con una
 > cuenta normal no puede desinstalarlo; con una de administrador sí podría
 > cerrarlo desde el Administrador de tareas. El programa se instala **por cuenta
