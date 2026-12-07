@@ -43,7 +43,7 @@ SUPABASE_URL = "https://ijqexuilgougtnkrdmdx.supabase.co"
 SUPABASE_KEY = "sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7"
 
 APP_TITLE = "Control Parental"
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 TASK_NAME = "ControlParentalPC"
 
 
@@ -60,6 +60,8 @@ RUN_KEY = "ControlParentalPC"
 PC_PACKAGE = "windows.pc"
 # Tiempo que el PIN del padre desbloquea la PC (el telefono sigue con 15).
 GRACE_MINUTES = 60
+# Cada cuanto se habla con el panel. Bajo = los botones del panel llegan antes.
+SYNC_SECONDS = 15
 
 BASE_DIR = os.path.join(
     os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
@@ -321,7 +323,7 @@ def sync_once(store):
         {
             "package": PC_PACKAGE,
             "seconds": seconds,
-            "label": "Windows",
+            "label": "Windows · " + (os.environ.get("USERNAME") or "usuario"),
             "version": _platform.version()[:40],
         }
     ]
@@ -708,7 +710,7 @@ def sync_loop(store):
                     log(f"sync: {message}")
                     store.update(last_error=message)
                     store.save()
-        time.sleep(60)
+        time.sleep(SYNC_SECONDS)
 
 
 # ---------------------------------------------------------------------------
@@ -852,7 +854,10 @@ class SetupWindow:
 
         win = tk.Toplevel(app.root)
         self.win = win
-        win.title(f"Control Parental v{VERSION} - Configurar PC")
+        win.title(
+            f"Control Parental v{VERSION} - "
+            + ("Equipo vinculado" if self.store.get("paired") else "Configurar PC")
+        )
         win.configure(bg="#f6faf8")
         win.resizable(False, False)
         win.attributes("-topmost", True)
@@ -863,7 +868,12 @@ class SetupWindow:
             font=("Segoe UI", 18, "bold"),
         ).pack(pady=(16, 2), **pad)
         tk.Label(
-            win, text="Configura esta PC para controlar su tiempo de uso.",
+            win,
+            text=(
+                "Este equipo ya está bajo control parental."
+                if self.store.get("paired")
+                else "Configura esta PC para controlar su tiempo de uso."
+            ),
             bg="#f6faf8", fg="#4b635b", font=("Segoe UI", 10),
         ).pack(pady=(0, 10), **pad)
 
@@ -872,14 +882,43 @@ class SetupWindow:
                 win,
                 text=(
                     "Estás en una cuenta de administrador. Para que el niño no "
-                    "pueda cerrar el control, instálalo dentro de la cuenta del niño."
+                    "pueda cerrar el control, instálalo dentro de la cuenta del niño. "
+                    "Si el panel ya muestra esta PC en línea, esa copia está en otra "
+                    "cuenta de Windows: cierra esta ventana sin vincular."
                 ),
                 bg="#fff4e5", fg="#8a5a00", font=("Segoe UI", 9),
                 wraplength=360, justify="left", padx=10, pady=8,
             ).pack(padx=26, pady=(0, 12), fill="x")
 
+        account = os.environ.get("USERNAME", "")
+        tk.Label(
+            win,
+            text="Cuenta de Windows: "
+            + (account or "desconocida")
+            + ("  (administrador)" if is_admin() else ""),
+            bg="#f6faf8", fg="#4b635b", font=("Segoe UI", 9), anchor="w",
+        ).pack(padx=26, fill="x", pady=(0, 6))
+
+        self.paired = bool(self.store.get("paired"))
+        self.banner = None
+        self.banner_detail = None
+        self.change_btn = None
+        if self.paired:
+            self.banner = tk.Frame(win, bg="#e8f3ee")
+            self.banner.pack(padx=26, pady=(0, 10), fill="x")
+            tk.Label(
+                self.banner, text="Equipo vinculado", bg="#e8f3ee", fg="#1e6f5c",
+                font=("Segoe UI", 13, "bold"), anchor="w",
+            ).pack(fill="x", padx=12, pady=(8, 0))
+            self.banner_detail = tk.Label(
+                self.banner, text=self.paired_text(), bg="#e8f3ee", fg="#2c3e38",
+                font=("Segoe UI", 9), justify="left", anchor="w", wraplength=340,
+            )
+            self.banner_detail.pack(fill="x", padx=12, pady=(0, 8))
+
         form = tk.Frame(win, bg="#f6faf8")
         form.pack(padx=26, fill="x")
+        self.form = form
 
         self.name = self.field(form, "Nombre del equipo", self.store.get("name") or _platform.node())
         self.code = self.field(
@@ -945,12 +984,24 @@ class SetupWindow:
         tk.Label(
             win,
             text=(
-                "Puedes cerrar esta ventana: el programa sigue en segundo plano. "
+                "Puedes cerrar esta ventana: el programa sigue en segundo plano."
+                if self.paired
+                else "Puedes cerrar esta ventana: el programa sigue en segundo plano. "
                 "Si aún no está vinculado, el control no se aplica."
             ),
             bg="#f6faf8", fg="#7a8f87", font=("Segoe UI", 8),
             wraplength=360, justify="left",
         ).pack(padx=26, pady=(6, 0), fill="x")
+
+        if self.paired:
+            form.pack_forget()
+            self.change_btn = tk.Button(
+                win, text="Cambiar PIN o vincular otro equipo",
+                command=self.show_form, font=("Segoe UI", 10),
+                bg="#e8f3ee", fg="#1e6f5c", activebackground="#d7ebe2",
+                activeforeground="#1e6f5c", relief="flat", cursor="hand2", pady=3,
+            )
+            self.change_btn.pack(pady=(2, 0))
 
         tk.Button(
             win, text="Cerrar", command=self.close, font=("Segoe UI", 10),
@@ -961,7 +1012,47 @@ class SetupWindow:
         x = (win.winfo_screenwidth() - win.winfo_width()) // 2
         y = (win.winfo_screenheight() - win.winfo_height()) // 3
         win.geometry(f"+{max(0, x)}+{max(0, y)}")
-        win.after(100, lambda: self.name.focus_set())
+        win.after(100, self.bring_to_front)
+
+    def bring_to_front(self):
+        try:
+            self.win.lift()
+            self.win.attributes("-topmost", True)
+            self.win.after(700, lambda: self.win.attributes("-topmost", False))
+            self.win.focus_force()
+        except tk.TclError:
+            pass
+        if not self.paired:
+            self.name.focus_set()
+
+    def show_form(self):
+        if self.form is None:
+            return
+        self.form.pack(padx=26, fill="x", before=self.info)
+        if self.change_btn is not None:
+            self.change_btn.pack_forget()
+        self.bring_to_front()
+        self.name.focus_set()
+
+    def paired_text(self):
+        name = self.store.get("name") or _platform.node()
+        last = self.store.get("last_sync") or 0
+        when = datetime.fromtimestamp(last).strftime("%d/%m %H:%M") if last else "todavía no"
+        data = self.store.data
+        limit = int(data.get("phone_limit_minutes") or 0)
+        used = int(data.get("seconds") or 0) // 60
+        if limit > 0:
+            remaining = max(0, limit - used)
+            time_line = f"Tiempo restante hoy: {remaining} min (límite {limit} min)."
+        else:
+            time_line = "Sin límite diario configurado."
+        return (
+            f"Nombre: {name}\n"
+            f"Cuenta de Windows: {os.environ.get('USERNAME', '')}\n"
+            f"Última sincronización: {when}\n"
+            f"{time_line}\n"
+            "No necesitas escribir el código otra vez: el control ya está activo."
+        )
 
     def field(self, parent, label, value, secret=False, hint=""):
         tk.Label(
@@ -992,7 +1083,9 @@ class SetupWindow:
             return text
         return (
             "Aún no está vinculado: el control no está activo.\n"
-            "Genera un código en el panel del padre (vence en 1 hora) y escríbelo aquí."
+            "Genera un código en el panel del padre (vence en 1 hora) y escríbelo aquí.\n"
+            "Si el panel ya muestra esta PC en línea, está vinculada en otra cuenta "
+            "de Windows: no la vincules otra vez."
         )
 
     def test_connection(self):
@@ -1023,6 +1116,8 @@ class SetupWindow:
         ok = "correcta" in message or "responde" in message
         self.status.config(text=message, fg="#1e6f5c" if ok else "#a33b3b")
         self.info.config(text=self.status_text())
+        if self.banner_detail is not None:
+            self.banner_detail.config(text=self.paired_text())
 
     def protection_text(self):
         if not self.store.get("paired"):
@@ -1133,6 +1228,17 @@ class SetupWindow:
             sync_once(self.store)
         except Exception as exc:  # noqa: BLE001
             log(f"primer sync: {exc}")
+        if self.store.get("paired") and self.banner is None:
+            # Acaba de vincular: redibujar la ventana en modo "ya vinculado".
+            self.app.root.after(600, self.reopen_paired)
+
+    def reopen_paired(self):
+        self.app.setup_win = None
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass
+        self.app.open_setup()
 
     def fail(self, message):
         self.status.config(text=message, fg="#a33b3b")
@@ -1305,6 +1411,7 @@ class AgentApp:
             self.block = None
 
     def open_setup(self):
+        threading.Thread(target=self._quiet_sync, daemon=True).start()
         if self.setup_win is not None:
             try:
                 self.setup_win.win.lift()
@@ -1313,6 +1420,24 @@ class AgentApp:
             except tk.TclError:
                 self.setup_win = None
         self.setup_win = SetupWindow(self)
+
+    def _quiet_sync(self):
+        try:
+            if self.store.get("paired"):
+                sync_once(self.store)
+        except Exception:  # noqa: BLE001
+            return
+        self.root.after(0, self._refresh_setup)
+
+    def _refresh_setup(self):
+        win = self.setup_win
+        if win is None or getattr(win, "banner_detail", None) is None:
+            return
+        try:
+            win.banner_detail.config(text=win.paired_text())
+            win.info.config(text=win.status_text())
+        except tk.TclError:
+            pass
 
 
 # ---------------------------------------------------------------------------

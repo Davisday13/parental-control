@@ -242,8 +242,12 @@ El panel también puede controlar el tiempo de una PC con Windows 10 u 11:
    Se abre la ventana de configuración. Si ya había una copia abierta, también se abre.
 3. Escribe el nombre, el código y un PIN de 4 a 8 números. Pulsa **Vincular equipo**.
 4. Pulsa **Probar conexión**: debe decir que la PC quedó en línea en el panel.
-5. El programa arranca solo con Windows, se sincroniza cada minuto y vuelve a
+5. El programa arranca solo con Windows, se sincroniza cada 15 segundos y vuelve a
    abrirse si alguien lo cierra (tarea programada `ControlParentalPC`).
+
+Al abrirlo de nuevo con doble clic, si ya está vinculado muestra **Equipo
+vinculado** con la cuenta de Windows y el tiempo restante; el formulario del
+código queda oculto en **Cambiar PIN o vincular otro equipo**.
 
 Qué aplica: el límite diario de la PC, el horario de descanso, **Pausar** y
 **Bloquear equipo**. Al llegar al límite (o al horario de descanso) muestra una

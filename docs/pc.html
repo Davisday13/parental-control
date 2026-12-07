@@ -71,13 +71,13 @@
     </p>
 
     <a class="download"
-       href="https://github.com/Davisday13/parental-control/releases/download/pc-v1.0.5/ControlParentalPC.exe">
-      Descargar ControlParentalPC.exe (v1.0.5)
+       href="https://github.com/Davisday13/parental-control/releases/download/pc-v1.0.6/ControlParentalPC.exe">
+      Descargar ControlParentalPC.exe (v1.0.6)
     </a>
     <p class="muted small">Windows 10 u 11 · no requiere instalar nada más.</p>
     <p class="muted small">
       ¿El navegador o Windows bloquea la descarga?
-      <a href="./ControlParentalPC-v1.0.5.zip">Descarga la versión ZIP</a> y sigue los pasos
+      <a href="./ControlParentalPC-v1.0.6.zip">Descarga la versión ZIP</a> y sigue los pasos
       de abajo.
     </p>
 
@@ -97,7 +97,7 @@
       </li>
       <li>
         <strong>No aparece la opción de conservar.</strong> Descarga el
-        <a href="./ControlParentalPC-v1.0.5.zip">ZIP</a> (los navegadores casi nunca bloquean
+        <a href="./ControlParentalPC-v1.0.6.zip">ZIP</a> (los navegadores casi nunca bloquean
         los ZIP), abre el ZIP y copia <em>ControlParentalPC.exe</em> a una carpeta.
       </li>
       <li>
@@ -122,8 +122,8 @@
       </li>
     </ol>
     <p class="muted small">
-      Descarga oficial: 12.283.278 bytes · sha256
-      <code>1c6052e0bb6a862ed06cd6e71f04bf6917fc0ebf6cec962f4c1b722f88c83a39</code>
+      Descarga oficial: 12.286.252 bytes · sha256
+      <code>3cebbf6ba4a0268e83691aa6feebabe00ee2c4ebea20c28513931f6ebdbcac22</code>
     </p>
 
     <h2>Cómo instalarlo</h2>
@@ -148,10 +148,18 @@
         <em>“Conexión correcta. La PC ya quedó marcada en línea en el panel.”</em>
       </li>
       <li>
-        Listo. El programa arranca solo con Windows, se sincroniza cada minuto y vuelve a
+        Listo. El programa arranca solo con Windows, se sincroniza cada 15 segundos y vuelve a
         abrirse si alguien lo cierra.
       </li>
     </ol>
+
+    <div class="note">
+      <p>
+        <strong>El bloqueo tarda unos segundos.</strong> Cuando pulsas
+        <strong>Bloquear equipo</strong> en el panel, la orden llega a la PC en menos de
+        15 segundos. Si acabas de pulsarlo y todavía no pasa nada, espera medio minuto.
+      </p>
+    </div>
 
     <div class="note">
       <p>
@@ -162,10 +170,17 @@
     </div>
 
     <h2>Si al abrirlo pide vincular otra vez</h2>
+    <p>
+      Desde la v1.0.6, si el equipo ya está vinculado la ventana muestra
+      <strong>Equipo vinculado</strong> con la cuenta de Windows y el tiempo restante, y no
+      pide el código. Si en cambio ves los campos vacíos y el botón
+      <strong>Vincular equipo</strong>, esta copia no está vinculada: casi siempre es porque
+      la abriste en otra cuenta de Windows.
+    </p>
     <ol class="steps">
       <li>
         Mira el panel. Si la PC aparece <strong>En línea</strong>, el control ya está
-        funcionando: cierra esa ventana, no vincules de nuevo.
+        funcionando en la cuenta del niño: cierra esa ventana, no vincules de nuevo.
       </li>
       <li>
         Si el panel dice <strong>Sin vincular</strong>, seguramente estás en otra cuenta de
@@ -206,8 +221,10 @@
     <h2>Si el panel dice “Desconectado” o “Sin vincular”</h2>
     <ol class="steps">
       <li>
-        Haz doble clic en <strong>ControlParentalPC.exe</strong> y mira la línea de estado.
-        Si dice <em>“Aún no está vinculado”</em>, el equipo nunca terminó de emparejarse.
+        Haz doble clic en <strong>ControlParentalPC.exe</strong> y mira la ventana. Si aparece
+        <strong>Equipo vinculado</strong>, esa copia sí está emparejada; si dice
+        <em>“Aún no está vinculado”</em>, el equipo nunca terminó de emparejarse (o estás en
+        otra cuenta de Windows).
       </li>
       <li>
         En el panel, genera un <strong>código nuevo</strong> (los códigos vencen en 1 hora),

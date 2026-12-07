@@ -27,16 +27,18 @@ ControlParentalPC.exe --selftest   comprueba que el ejecutable arranca
 ```
 
 Si ya hay una copia abierta, el doble clic (sin argumentos) le pide que muestre
-la ventana de configuración. Si se abre una copia nueva desde Descargas, el
-programa cierra la versión anterior, se copia a
-`%LOCALAPPDATA%\ControlParentalPC` y arranca la nueva.
+la ventana. Si el equipo ya está vinculado, esa ventana muestra
+**Equipo vinculado** con la cuenta de Windows y el tiempo restante; el formulario
+de código queda oculto tras **Cambiar PIN o vincular otro equipo**. Si se abre
+una copia nueva desde Descargas, el programa cierra la versión anterior, se copia
+a `%LOCALAPPDATA%\ControlParentalPC` y arranca la nueva.
 
 ## Cómo funciona
 
 - Cuenta 5 segundos cada 5 segundos, solo con la sesión de Windows abierta.
 - Deja de contar tras 15 minutos sin actividad, salvo que haya una ventana a
   pantalla completa (video o juego).
-- Sincroniza con el panel cada 60 segundos.
+- Sincroniza con el panel cada 15 segundos.
 - Al bloquear (tiempo agotado, horario de descanso o bloqueo del panel) pide el
   PIN del padre; al escribirlo deja usar la PC **1 hora**. Al terminar esa hora
   vuelve a bloquear si la causa sigue activa.
