@@ -250,6 +250,12 @@ Qué aplica: el límite diario de la PC, el horario de descanso, **Pausar** y
 pantalla completa que solo se quita con el PIN del padre, que da **1 hora** de
 uso en la PC (en el teléfono son 15 minutos).
 
+> La vinculación se guarda por cuenta de Windows, no por PC: si al abrir el
+> programa pide vincular otra vez, estás en otra cuenta (o lo abriste con
+> «Ejecutar como administrador», que entra en tu cuenta). Cierra la ventana si
+> el panel ya muestra la PC **En línea**; si no, abre el programa en la cuenta
+> del niño.
+
 Mientras haya un límite diario, la PC muestra un **contador flotante** en la
 esquina inferior derecha: *“Quedan 52 min”* y *“7 de 60 min hoy”*. Se pone
 naranja a los 10 minutos y rojo a los 3. Desaparece solo si no hay límite, si

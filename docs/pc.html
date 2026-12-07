@@ -112,7 +112,8 @@
         <strong>Windows avisa al abrirlo.</strong> Pulsa <strong>Más información →
         Ejecutar de todas formas</strong>. Si el archivo salió del ZIP, clic derecho →
         <strong>Propiedades</strong> → marca <strong>Desbloquear</strong> →
-        <strong>Aplicar</strong>.
+        <strong>Aplicar</strong>. Ábrelo con <strong>doble clic</strong>, no con
+        «Ejecutar como administrador».
       </li>
       <li>
         <strong>Defender ya lo puso en cuarentena.</strong> Abre
@@ -159,6 +160,30 @@
         Instálalo y vincúlalo dentro de la cuenta que usa el niño.
       </p>
     </div>
+
+    <h2>Si al abrirlo pide vincular otra vez</h2>
+    <ol class="steps">
+      <li>
+        Mira el panel. Si la PC aparece <strong>En línea</strong>, el control ya está
+        funcionando: cierra esa ventana, no vincules de nuevo.
+      </li>
+      <li>
+        Si el panel dice <strong>Sin vincular</strong>, seguramente estás en otra cuenta de
+        Windows. La vinculación se guarda aparte en cada cuenta
+        (<code>%LOCALAPPDATA%\ControlParentalPC</code>). Cierra sesión, entra con la
+        cuenta del niño y abre el programa ahí.
+      </li>
+      <li>
+        <strong>No lo abras con «Ejecutar como administrador»</strong>: eso lo ejecuta en tu
+        cuenta de administrador, que es otra cuenta distinta, y por eso aparece vacío.
+        Esa opción solo se usa para agregar la exclusión de Defender.
+      </li>
+      <li>
+        Si ya vinculaste dos veces, en el panel aparecerán dos PC con el mismo nombre.
+        Deja la que diga <strong>En línea</strong> y pulsa <strong>Eliminar</strong> en la
+        otra.
+      </li>
+    </ol>
 
     <h2>Para que no lo pueda desactivar</h2>
     <p>
