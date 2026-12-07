@@ -1,7 +1,7 @@
 /* Control Parental - app del padre (PWA)
  * Cachea solo la interfaz. Los datos siempre vienen de Supabase.
  */
-const CACHE = "cp-parent-v18";
+const CACHE = "cp-parent-v19";
 const SHELL = [
   "./",
   "./index.html",
@@ -54,12 +54,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Descargas grandes (instalador de PC): nunca se guardan en la cache.
+  const isDownload = /\.(zip|exe)$/i.test(url.pathname);
+
   // Estaticos: red primero para no quedarse con una version vieja del panel;
   // si no hay internet, se usa la copia guardada.
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.ok) {
+        if (response && response.ok && !isDownload) {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put(request, copy));
         }

@@ -75,6 +75,55 @@
       Descargar ControlParentalPC.exe (v1.0.3)
     </a>
     <p class="muted small">Windows 10 u 11 · no requiere instalar nada más.</p>
+    <p class="muted small">
+      ¿El navegador o Windows bloquea la descarga?
+      <a href="./ControlParentalPC-v1.0.3.zip">Descarga la versión ZIP</a> y sigue los pasos
+      de abajo.
+    </p>
+
+    <h2>Si Windows bloquea la descarga o el programa</h2>
+    <p>
+      El programa no está firmado digitalmente y Windows Defender a veces lo marca por error
+      como <em>Trojan:Win32/Commando</em>. No es un virus: pasa con muchos programas hechos
+      con Python. El firewall no tiene nada que ver; el bloqueo es del antivirus o del
+      navegador. Prueba en este orden:
+    </p>
+    <ol class="steps">
+      <li>
+        <strong>El navegador canceló la descarga.</strong> En Edge abre las descargas con
+        <strong>Ctrl + J</strong>, pulsa los tres puntos junto al archivo y elige
+        <strong>Conservar</strong>. En Chrome: <strong>Ctrl + J → Conservar archivo
+        peligroso</strong>.
+      </li>
+      <li>
+        <strong>No aparece la opción de conservar.</strong> Descarga el
+        <a href="./ControlParentalPC-v1.0.3.zip">ZIP</a> (los navegadores casi nunca bloquean
+        los ZIP), abre el ZIP y copia <em>ControlParentalPC.exe</em> a una carpeta.
+      </li>
+      <li>
+        <strong>Agrega la exclusión antes de descomprimir.</strong> Con tu cuenta de
+        administrador abre
+        <em>Seguridad de Windows → Protección antivirus y contra amenazas → Administrar la
+        configuración → Exclusiones → Agregar o quitar exclusiones → Carpeta</em> y elige
+        <strong>C:\Users\NombreDelNiño\AppData\Local\ControlParentalPC</strong>. Repite con
+        <em>Proceso</em> y escribe <strong>ControlParentalPC.exe</strong>.
+      </li>
+      <li>
+        <strong>Windows avisa al abrirlo.</strong> Pulsa <strong>Más información →
+        Ejecutar de todas formas</strong>. Si el archivo salió del ZIP, clic derecho →
+        <strong>Propiedades</strong> → marca <strong>Desbloquear</strong> →
+        <strong>Aplicar</strong>.
+      </li>
+      <li>
+        <strong>Defender ya lo puso en cuarentena.</strong> Abre
+        <em>Seguridad de Windows → Historial de protección</em>, busca la detección y elige
+        <strong>Acciones → Permitir en el dispositivo</strong>.
+      </li>
+    </ol>
+    <p class="muted small">
+      Descarga oficial: 12.281.777 bytes · sha256
+      <code>20e84c8271c0c5b7f3c818945f1c6bded0d7c7c23377a89478aedef05d201d31</code>
+    </p>
 
     <h2>Cómo instalarlo</h2>
     <ol class="steps">
