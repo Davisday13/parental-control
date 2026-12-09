@@ -288,9 +288,9 @@
       ? (device.locked ? "Desbloquear equipo" : "Bloquear equipo")
       : (device.locked ? "Desbloquear teléfono" : "Bloquear teléfono");
     $("lockDeviceBtn").classList.toggle("danger", !!device.locked);
-    // En la PC bloqueada puede haber un "tiempo extra" del PIN: este boton
-    // vuelve a bloquear ya, sin esperar a que termine la hora.
-    $("forceLockBtn").classList.toggle("hidden", !(isPc && device.locked));
+    // Si el equipo esta bloqueado puede haber un "tiempo extra" del PIN:
+    // este boton vuelve a bloquear ya, sin esperar a que termine.
+    $("forceLockBtn").classList.toggle("hidden", !device.locked);
     $("appsCard").classList.toggle("hidden", isPc);
     $("phoneCardTitle").textContent = isPc
       ? "Tiempo total de la PC"
@@ -697,14 +697,13 @@
    */
   async function saveLock(locked) {
     if (!current) return null;
-    const isPc = current.platform === "windows";
     const payload = { locked };
-    if (locked && isPc) payload.lock_at = Date.now();
+    if (locked) payload.lock_at = Date.now();
 
     let { error } = await db.from("devices").update(payload).eq("id", current.id);
 
     // Si el SQL nuevo aun no esta aplicado, bloquear como antes.
-    if (error && isPc && String(error.message).includes("lock_at")) {
+    if (error && String(error.message).includes("lock_at")) {
       ({ error } = await db.from("devices").update({ locked }).eq("id", current.id));
       if (!error) {
         toast("Falta ejecutar supabase/pc-lock.sql: el tiempo extra del PIN no se anula");
@@ -713,19 +712,21 @@
     return error;
   }
 
-  /** Bloquear la PC ya, aunque el padre haya dado tiempo extra con su PIN. */
+  /** Bloquear ya, aunque se haya dado tiempo extra con el PIN. */
   async function forceLock() {
-    if (!current || current.platform !== "windows") return;
+    if (!current) return;
+    const isPc = current.platform === "windows";
+    const device = isPc ? "la PC" : "el teléfono";
     const ok = confirm(
-      `¿Bloquear la PC de ${current.name} ahora?\n\n` +
-      "Se anula el tiempo extra que hayas dado con el PIN. " +
+      `¿Bloquear ${device} de ${current.name} ahora?\n\n` +
+      "Se anula el tiempo extra del PIN. " +
       "La orden puede tardar hasta 15 segundos."
     );
     if (!ok) return;
 
     const error = await saveLock(true);
     if (error) return toast(error.message);
-    toast("PC bloqueada: se aplica en menos de 15 segundos");
+    toast(isPc ? "PC bloqueada: se aplica en menos de 15 segundos" : "Teléfono bloqueado");
     await loadDevices();
   }
 

@@ -70,6 +70,26 @@ object Prefs {
         get() = sp.getBoolean("locked", false)
         set(value) = sp.edit().putBoolean("locked", value).apply()
 
+    /** Marca del ultimo "Bloquear" del panel (para anular el tiempo extra). */
+    var remoteLockAt: Long
+        get() = sp.getLong("remote_lock_at", 0L)
+        set(value) = sp.edit().putLong("remote_lock_at", value).apply()
+
+    /**
+     * Aplica el bloqueo que llega del panel. Si es un bloqueo NUEVO (lock_at
+     * mayor), quita el tiempo extra del PIN para que el telefono se bloquee
+     * ya, sin esperar a que terminen los 15 minutos.
+     */
+    fun applyConfigLock(locked: Boolean, lockAt: Long) {
+        val newLock = locked && (lockAt > remoteLockAt || !this.locked)
+        if (lockAt > remoteLockAt) remoteLockAt = lockAt
+        this.locked = locked
+        if (newLock) {
+            lockGraceUntil = 0
+            phoneGraceUntil = 0
+        }
+    }
+
     var lockMessage: String
         get() = sp.getString("lock_message", "") ?: ""
         set(value) = sp.edit().putString("lock_message", value).apply()

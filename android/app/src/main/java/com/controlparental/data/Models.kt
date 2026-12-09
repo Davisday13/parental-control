@@ -26,6 +26,11 @@ data class SyncConfig(
     val name: String?,
     val paused: Boolean,
     val locked: Boolean,
+    /**
+     * Marca del ultimo "Bloquear" del panel. Si es mas nueva que la ultima
+     * vista, anula el tiempo extra del PIN (igual que en la PC).
+     */
+    val lockAt: Long = 0L,
     val lockMessage: String?,
     val limits: Map<String, Int>,
     val bedtimes: List<Bedtime>,

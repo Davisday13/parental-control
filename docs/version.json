@@ -1,7 +1,7 @@
 {
-  "versionCode": 21,
-  "versionName": "1.6.4",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.4/controlparental-v1.6.4.apk",
-  "sha256": "8e4a1fd6551a96ab4bf6d4a922511c0c21dd08ef29cf673cd62e7e235d8661bc",
-  "notes": "Ademas del PiP, ahora tambien cierra las ventanas flotantes y la pantalla dividida (Honor/Huawei Multiventana, ventana libre de Samsung) cuando el telefono esta bloqueado o la app agoto su tiempo. Las pantallas de Ajustes donde se activa Multiventana (y las de accesibilidad, bateria y administradores) quedan protegidas: si el nino intenta activarlo, la app lo devuelve al inicio. Despues de actualizar, vuelve a activar la accesibilidad si Android la apago."
+  "versionCode": 22,
+  "versionName": "1.6.5",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.5/controlparental-v1.6.5.apk",
+  "sha256": "f9b30192ed1e66d6ad1bdf7cf46b8d2dbbb6be622f58eb41bb364e2aabbee51b",
+  "notes": "El boton Bloquear ahora del panel ahora tambien funciona en el telefono: anula el tiempo extra del PIN y vuelve a bloquear en menos de 15 segundos, sin esperar a que terminen los 15 minutos. Tambien corrige que el panel no pudiera volver a bloquear mientras habia tiempo extra. Requiere haber ejecutado supabase/pc-lock.sql una vez. Despues de actualizar, vuelve a activar la accesibilidad si Android la apago."
 }

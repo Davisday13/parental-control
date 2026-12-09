@@ -358,6 +358,9 @@ el PC y en cualquier teléfono.
   no deja abrir ninguna app. Solo quedan disponibles las llamadas, las emergencias,
   el reloj/alarma y la pantalla de inicio. Se desbloquea desde el mismo botón del
   panel; en el teléfono, el padre puede desbloquear **15 minutos** con su PIN.
+  Si después quieres volver a bloquearlo antes de que terminen esos 15 minutos,
+  pulsa **Bloquear ahora** en el panel: se anula el tiempo extra en menos de
+  15 segundos.
   La pantalla ocupa todo (sin barras), no se puede poner en pantalla dividida y
   **cierra las ventanitas en miniatura (PiP)**, que antes quedaban flotando encima
   del bloqueo.

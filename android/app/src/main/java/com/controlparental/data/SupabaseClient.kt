@@ -139,6 +139,7 @@ object SupabaseClient {
             name = obj.get("name")?.takeIf { !it.isJsonNull }?.asString,
             paused = obj.get("paused")?.asBoolean ?: false,
             locked = obj.get("locked")?.asBoolean ?: false,
+            lockAt = obj.get("lock_at")?.takeIf { !it.isJsonNull }?.asLong ?: 0L,
             lockMessage = obj.get("lock_message")?.takeIf { !it.isJsonNull }?.asString,
             limits = limits,
             bedtimes = bedtimes,
