@@ -382,9 +382,29 @@ pulsa **Sincronizar ahora** en la app del teléfono.
    la app lo vuelve a pausar en pocos segundos. Para que esto funcione, la
    accesibilidad y el servicio en primer plano deben seguir activos.
 7. Si el niño intenta seguir con una **ventanita flotante, pantalla dividida o
-   imagen en imagen**, la app también la detecta y la corta. Si aun así ves una
-   app abierta, revisa que la accesibilidad siga activa y que el teléfono no esté
-   en **modo seguro**.
+   imagen en imagen**, la app también la detecta y la corta. En Honor/Huawei,
+   desactiva además **Multiventana** (ver abajo). Si aun así ves una app abierta,
+   revisa que la accesibilidad siga activa y que el teléfono no esté en **modo
+   seguro**.
+
+### Honor y Huawei (MagicOS / EMUI)
+
+Estos teléfonos cierran las apps en segundo plano con mucha agresividad y a
+veces apagan la accesibilidad por su cuenta. Para que el control no se detenga:
+
+1. **Inicio de apps**: Ajustes → Batería → Inicio de apps → Control Parental →
+   desactiva **Administrar automáticamente** y activa **Inicio automático**,
+   **Inicio secundario** y **Ejecutar en segundo plano**.
+2. **Batería sin restricciones**: Ajustes → Aplicaciones → Control Parental →
+   Batería → **Sin restricciones**.
+3. **Multiventana**: Ajustes → Funciones de accesibilidad → **Multiventana** →
+   desactívalo. Eso quita la pantalla dividida y las ventanas flotantes, que
+   quedaban por encima del bloqueo. El **PiP** (video en miniatura) lo cierra
+   la app sola desde la v1.6.3.
+4. **Accesibilidad**: Ajustes → Accesibilidad → Control Parental → activado.
+   Después de cada actualización, desactívalo y actívalo otra vez.
+5. **Recientes**: abre Recientes, desliza la tarjeta de Control Parental hacia
+   abajo y pulsa el **candado** para que la limpieza de memoria no la cierre.
 
 ---
 
