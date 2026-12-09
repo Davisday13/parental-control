@@ -43,7 +43,7 @@ SUPABASE_URL = "https://ijqexuilgougtnkrdmdx.supabase.co"
 SUPABASE_KEY = "sb_publishable_3kiT0aYOj6ETuCZDW0VZQw_yjtvCmc7"
 
 APP_TITLE = "Control Parental"
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 TASK_NAME = "ControlParentalPC"
 
 
@@ -87,6 +87,7 @@ DEFAULTS = {
     "phone_limit_minutes": 0,
     "bedtimes": [],
     "grace_until": 0,
+    "lock_at": 0,
     "last_sync": 0,
     "last_error": "",
     "agent_version": "",
@@ -310,6 +311,42 @@ def pair_device(code, name):
     return token, row["device_id"], row.get("device_name") or name
 
 
+def merge_config(data, config, now=None):
+    """Aplica la configuracion que llega del panel al estado local.
+
+    Un bloqueo NUEVO desde el panel (lock_at mayor que el ultimo visto) anula
+    el tiempo extra que el padre haya dado con su PIN. Sin esto, pulsar
+    "Bloquear" mientras la PC estaba en tiempo extra no hacia nada hasta que
+    terminara la hora.
+    """
+    now = time.time() if now is None else float(now)
+    cleared_grace = False
+
+    server_lock_at = int(config.get("lock_at") or 0)
+    local_lock_at = int(data.get("lock_at") or 0)
+    server_locked = bool(config.get("locked"))
+    new_lock = server_locked and (
+        server_lock_at > local_lock_at or not data.get("locked")
+    )
+
+    if server_lock_at > local_lock_at:
+        data["lock_at"] = server_lock_at
+    if new_lock and float(data.get("grace_until") or 0) > now:
+        data["grace_until"] = 0
+        cleared_grace = True
+
+    data["paused"] = bool(config.get("paused"))
+    data["locked"] = server_locked
+    data["lock_message"] = config.get("lock_message") or ""
+    data["phone_limit_minutes"] = int(config.get("phone_limit_minutes") or 0)
+    data["bedtimes"] = config.get("bedtimes") or []
+    data["last_sync"] = time.time()
+    data["last_error"] = ""
+    if config.get("name"):
+        data["name"] = config["name"]
+    return cleared_grace
+
+
 def sync_once(store):
     today = date.today().isoformat()
     with store.lock:
@@ -332,16 +369,11 @@ def sync_once(store):
         raise RuntimeError("respuesta invalida del servidor")
 
     with store.lock:
-        store.data["paused"] = bool(config.get("paused"))
-        store.data["locked"] = bool(config.get("locked"))
-        store.data["lock_message"] = config.get("lock_message") or ""
-        store.data["phone_limit_minutes"] = int(config.get("phone_limit_minutes") or 0)
-        store.data["bedtimes"] = config.get("bedtimes") or []
-        store.data["last_sync"] = time.time()
-        store.data["last_error"] = ""
-        if config.get("name"):
-            store.data["name"] = config["name"]
+        cleared_grace = merge_config(store.data, config)
     store.save()
+
+    if cleared_grace:
+        log("bloqueo nuevo desde el panel: se anula el tiempo extra del PIN")
 
 
 # ---------------------------------------------------------------------------
@@ -1605,7 +1637,18 @@ def main():
         root.withdraw()
         root.update()
         root.destroy()
-        log("selftest ok")
+
+        # Bloqueo nuevo desde el panel: debe anular el tiempo extra del PIN.
+        base = {"locked": True, "lock_at": 100, "grace_until": 0}
+        extra = {"locked": True, "lock_at": 100, "grace_until": time.time() + 3600}
+        assert merge_config(dict(extra), dict(base)) is False
+        assert merge_config(dict(extra), dict(base, lock_at=200)) is True
+        assert extra.get("grace_until", 0) > 0  # no se toca el original
+        data = dict(extra, locked=False, lock_at=0, grace_until=0)
+        merge_config(data, {"locked": True, "lock_at": 0})
+        assert data["locked"] is True and data["lock_at"] == 0
+
+        log(f"selftest ok v{VERSION}")
         return
 
     frozen = bool(getattr(sys, "frozen", False))

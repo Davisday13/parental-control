@@ -252,7 +252,9 @@ código queda oculto en **Cambiar PIN o vincular otro equipo**.
 Qué aplica: el límite diario de la PC, el horario de descanso, **Pausar** y
 **Bloquear equipo**. Al llegar al límite (o al horario de descanso) muestra una
 pantalla completa que solo se quita con el PIN del padre, que da **1 hora** de
-uso en la PC (en el teléfono son 15 minutos).
+uso en la PC (en el teléfono son 15 minutos). Si después quieres bloquearla
+antes de que termine esa hora, pulsa **Bloquear ahora** en el panel: la orden
+anula el tiempo extra y se aplica en menos de 15 segundos.
 
 > La vinculación se guarda por cuenta de Windows, no por PC: si al abrir el
 > programa pide vincular otra vez, estás en otra cuenta (o lo abriste con
@@ -451,6 +453,8 @@ parental/
 │   ├── functions.sql           # solo funciones (reparacion)
 │   ├── grants.sql              # permisos del panel
 │   ├── updates.sql             # version de cada app y eventos de instalacion
+│   ├── pc.sql                  # soporte de PC (plataforma, iconos, sync)
+│   ├── pc-lock.sql             # "Bloquear ahora" anula el tiempo extra del PIN
 │   └── lock.sql                # bloqueo total del telefono desde el panel
 ├── docs/                       # panel web (GitHub Pages)
 │   ├── index.html

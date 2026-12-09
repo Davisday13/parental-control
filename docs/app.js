@@ -109,6 +109,7 @@
     });
     $("pauseBtn").addEventListener("click", togglePause);
     $("lockDeviceBtn").addEventListener("click", toggleLock);
+    $("forceLockBtn").addEventListener("click", forceLock);
     $("deleteDeviceBtn").addEventListener("click", deleteDevice);
     $("bedtimeForm").addEventListener("submit", saveBedtime);
     $("savePhoneLimit").addEventListener("click", savePhoneLimit);
@@ -287,6 +288,9 @@
       ? (device.locked ? "Desbloquear equipo" : "Bloquear equipo")
       : (device.locked ? "Desbloquear teléfono" : "Bloquear teléfono");
     $("lockDeviceBtn").classList.toggle("danger", !!device.locked);
+    // En la PC bloqueada puede haber un "tiempo extra" del PIN: este boton
+    // vuelve a bloquear ya, sin esperar a que termine la hora.
+    $("forceLockBtn").classList.toggle("hidden", !(isPc && device.locked));
     $("appsCard").classList.toggle("hidden", isPc);
     $("phoneCardTitle").textContent = isPc
       ? "Tiempo total de la PC"
@@ -670,10 +674,7 @@
       if (!ok) return;
     }
 
-    const { error } = await db
-      .from("devices")
-      .update({ locked: goingToLock })
-      .eq("id", current.id);
+    const error = await saveLock(goingToLock);
 
     if (error) {
       if (String(error.message).includes("locked")) {
@@ -687,6 +688,44 @@
         ? (isPc ? "PC bloqueada: se aplica en menos de 15 segundos" : "Teléfono bloqueado")
         : (isPc ? "PC desbloqueada" : "Teléfono desbloqueado")
     );
+    await loadDevices();
+  }
+
+  /**
+   * Guarda el bloqueo. Al bloquear envia tambien lock_at: la PC lo compara y,
+   * si es nuevo, anula el tiempo extra del PIN para que el bloqueo sea ya.
+   */
+  async function saveLock(locked) {
+    if (!current) return null;
+    const isPc = current.platform === "windows";
+    const payload = { locked };
+    if (locked && isPc) payload.lock_at = Date.now();
+
+    let { error } = await db.from("devices").update(payload).eq("id", current.id);
+
+    // Si el SQL nuevo aun no esta aplicado, bloquear como antes.
+    if (error && isPc && String(error.message).includes("lock_at")) {
+      ({ error } = await db.from("devices").update({ locked }).eq("id", current.id));
+      if (!error) {
+        toast("Falta ejecutar supabase/pc-lock.sql: el tiempo extra del PIN no se anula");
+      }
+    }
+    return error;
+  }
+
+  /** Bloquear la PC ya, aunque el padre haya dado tiempo extra con su PIN. */
+  async function forceLock() {
+    if (!current || current.platform !== "windows") return;
+    const ok = confirm(
+      `¿Bloquear la PC de ${current.name} ahora?\n\n` +
+      "Se anula el tiempo extra que hayas dado con el PIN. " +
+      "La orden puede tardar hasta 15 segundos."
+    );
+    if (!ok) return;
+
+    const error = await saveLock(true);
+    if (error) return toast(error.message);
+    toast("PC bloqueada: se aplica en menos de 15 segundos");
     await loadDevices();
   }
 

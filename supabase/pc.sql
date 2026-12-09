@@ -12,6 +12,11 @@
 alter table public.devices
   add column if not exists platform text not null default 'android';
 
+-- 1a. Marca de tiempo del ultimo "Bloquear" del panel. La PC la usa para
+--     anular el tiempo extra del PIN cuando el padre quiere bloquear ya.
+alter table public.devices
+  add column if not exists lock_at bigint not null default 0;
+
 -- 1b. Iconos de las apps (lo mismo que app-icons.sql)
 alter table public.device_apps
   add column if not exists icon text;
@@ -169,6 +174,7 @@ begin
     'name',         d.name,
     'paused',       d.paused,
     'locked',       d.locked,
+    'lock_at',      d.lock_at,
     'lock_message', d.lock_message,
     'phone_limit_minutes', coalesce(d.daily_limit_minutes, 0),
     'limits',       coalesce((
