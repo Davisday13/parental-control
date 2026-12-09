@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "1.6.3",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.3/controlparental-v1.6.3.apk",
-  "sha256": "b1077f214fda91da4a3193adbf51c9138bdf836c9c787347531dcfe2a29bb2b7",
-  "notes": "El bloqueo ahora ocupa toda la pantalla, no permite pantalla dividida y cierra las ventanitas en miniatura (PiP) que antes quedaban flotando encima del bloqueo. Tambien cierra el PiP cuando una app agota su propio limite. Despues de actualizar, vuelve a activar la accesibilidad si Android la apago."
+  "versionCode": 21,
+  "versionName": "1.6.4",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.4/controlparental-v1.6.4.apk",
+  "sha256": "8e4a1fd6551a96ab4bf6d4a922511c0c21dd08ef29cf673cd62e7e235d8661bc",
+  "notes": "Ademas del PiP, ahora tambien cierra las ventanas flotantes y la pantalla dividida (Honor/Huawei Multiventana, ventana libre de Samsung) cuando el telefono esta bloqueado o la app agoto su tiempo. Las pantallas de Ajustes donde se activa Multiventana (y las de accesibilidad, bateria y administradores) quedan protegidas: si el nino intenta activarlo, la app lo devuelve al inicio. Despues de actualizar, vuelve a activar la accesibilidad si Android la apago."
 }

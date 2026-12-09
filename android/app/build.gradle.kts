@@ -11,22 +11,23 @@ android {
         applicationId = "com.controlparental"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "1.6.3"
+        versionCode = 21
+        versionName = "1.6.4"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
     kotlinOptions {
         jvmTarget = "17"
     }

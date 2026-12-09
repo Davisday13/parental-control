@@ -40,6 +40,8 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var lastWindowsCheckAt = 0L
     private var lastPipActionAt = 0L
     private var pipStep = 0
+    private var lastFloatActionAt = 0L
+    private var floatStep = 0
 
     /**
      * Revisa aunque el nino no cambie de ventana. Cada 5 s si la app abierta
@@ -51,6 +53,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
             AppRules.enforceMediaLimit(this@AppBlockAccessibilityService)
             evaluateVisibleWindows()
             enforcePipBlocked()
+            enforceFloatingBlocked()
             handler.postDelayed(this, tickDelay())
         }
     }
@@ -59,7 +62,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         val limited = AppRules.limitMinutes(foregroundPackage) > 0 ||
             Prefs.limits().isNotEmpty()
         val phoneLimit = Prefs.phoneLimitMinutes > 0
-        if (pipWindows().isNotEmpty()) return 1_000
+        if (pipWindows().isNotEmpty() || floatingWindows().isNotEmpty()) return 1_000
         return if (limited || phoneLimit || Prefs.locked || AppRules.isBedtimeNow()) {
             5_000
         } else {
@@ -157,6 +160,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         }
 
         enforcePipBlocked()
+        enforceFloatingBlocked()
     }
 
     /**
@@ -221,6 +225,94 @@ class AppBlockAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Ventanas flotantes de Honor/Huawei/Samsung: la app reducida a una
+     * ventanita con barra arriba (Multiventana). No son PiP y tambien flotan
+     * por encima del bloqueo. Solo se devuelven apps reducidas de verdad
+     * (menos del 85% de la pantalla), no la app a pantalla completa.
+     */
+    private fun floatingWindows(): List<AccessibilityWindowInfo> {
+        val wins = try {
+            windows
+        } catch (_: Exception) {
+            null
+        } ?: return emptyList()
+        val metrics = resources.displayMetrics
+        return wins.filter { window ->
+            try {
+                if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                    return@filter false
+                }
+                if (window.isInPictureInPictureMode) return@filter false
+
+                val bounds = Rect()
+                window.getBoundsInScreen(bounds)
+                if (bounds.width() <= 0 || bounds.height() <= 0) return@filter false
+
+                // Sin isFloating() publico: una app reducida ocupa menos ancho
+                // o menos alto que la pantalla (ventana flotante o dividida).
+                val reduced = bounds.width() < metrics.widthPixels * 90 / 100 ||
+                    bounds.height() < metrics.heightPixels * 85 / 100
+                reduced
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    /**
+     * Cierra la ventanita flotante (Multiventana de Honor, ventana libre de
+     * Samsung, etc.) cuando el telefono esta bloqueado o la app agoto su
+     * tiempo. Tampoco hay API publica: se repiten los gestos que haria una
+     * persona hasta que la ventana desaparece.
+     */
+    private fun enforceFloatingBlocked() {
+        val floats = floatingWindows()
+        if (floats.isEmpty()) {
+            floatStep = 0
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        if (now - lastFloatActionAt < 900) return
+
+        val globally = globallyBlocked()
+        val target = floats.firstOrNull { window ->
+            val pkg = packageOf(window)
+            globally || (pkg.isNotBlank() && shouldClosePip(pkg))
+        } ?: return
+
+        lastFloatActionAt = now
+        AppRules.stopMediaPlayback(this)
+
+        val bounds = Rect()
+        try {
+            target.getBoundsInScreen(bounds)
+        } catch (_: Exception) {
+            return
+        }
+        if (bounds.width() <= 0 || bounds.height() <= 0) return
+
+        // 0: tocar la barra superior para que salgan los controles.
+        // 1-2: tocar la X (derecha o izquierda).
+        // 3: atras.
+        // 4: arrastrar la barra a la esquina superior izquierda (Honor).
+        when (floatStep % 5) {
+            0 -> tapAt(bounds.centerX(), bounds.top + dp(14))
+            1 -> tapAt(bounds.right - dp(20), bounds.top + dp(14))
+            2 -> tapAt(bounds.left + dp(20), bounds.top + dp(14))
+            3 -> performGlobalAction(GLOBAL_ACTION_BACK)
+            else -> dragTo(
+                bounds.centerX(),
+                bounds.top + dp(14),
+                dp(6),
+                dp(6),
+                500
+            )
+        }
+        floatStep++
+    }
+
     private fun packageOf(window: AccessibilityWindowInfo): String {
         val root = try {
             window.root
@@ -255,11 +347,15 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
 
     private fun dragToBottom(x: Int, y: Int) {
+        dragTo(x, y, x, resources.displayMetrics.heightPixels, 450)
+    }
+
+    private fun dragTo(startX: Int, startY: Int, endX: Int, endY: Int, duration: Long) {
         val path = Path().apply {
-            moveTo(x.toFloat(), y.toFloat())
-            lineTo(x.toFloat(), resources.displayMetrics.heightPixels.toFloat())
+            moveTo(startX.toFloat(), startY.toFloat())
+            lineTo(endX.toFloat(), endY.toFloat())
         }
-        dispatch(path, 450)
+        dispatch(path, duration)
     }
 
     private fun dispatch(path: Path, duration: Long) {
@@ -327,6 +423,11 @@ class AppBlockAccessibilityService : AccessibilityService() {
             name.contains("device_admin") ||
             name.contains("development") ||
             name.contains("applicationsettings") ||
+            name.contains("multiwindow") ||
+            name.contains("multiwin") ||
+            name.contains("floatingwindow") ||
+            name.contains("floating_window") ||
+            name.contains("windowsettings") ||
             name.contains("reset") ||
             name.contains("factory")
 
@@ -365,6 +466,12 @@ class AppBlockAccessibilityService : AccessibilityService() {
             text.contains("depuración usb") ||
             text.contains("depuracion usb") ||
             text.contains("usb debugging") ||
+            text.contains("multiventana") ||
+            text.contains("multi-window") ||
+            text.contains("multiwindow") ||
+            text.contains("ventana flotante") ||
+            text.contains("ventanas flotantes") ||
+            text.contains("floating window") ||
             text.contains("opciones de desarrollador") ||
             text.contains("developer options")
 
@@ -460,6 +567,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
             pkgLower == "com.samsung.android.lool" ||
             pkgLower == "com.samsung.android.sm" ||
             pkgLower == "com.huawei.systemmanager" ||
+            pkgLower == "com.hihonor.systemmanager" ||
+            pkgLower == "com.hihonor.android.systemmanager" ||
+            pkgLower == "com.honor.systemmanager" ||
+            pkgLower == "com.hihonor.settings" ||
             pkgLower == "com.coloros.safecenter" ||
             pkgLower == "com.oplus.safecenter" ||
             pkgLower == "com.oplus.battery" ||
