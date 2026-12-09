@@ -41,7 +41,8 @@ a `%LOCALAPPDATA%\ControlParentalPC` y arranca la nueva.
 - Sincroniza con el panel cada 15 segundos.
 - Al bloquear (tiempo agotado, horario de descanso o bloqueo del panel) pide el
   PIN del padre; al escribirlo deja usar la PC **1 hora**. Al terminar esa hora
-  vuelve a bloquear si la causa sigue activa.
+  vuelve a bloquear si la causa sigue activa. Con **Bloquear ahora** del panel
+  se anula ese tiempo extra y la PC vuelve a bloquearse en menos de 15 segundos.
 - Si hay límite diario, muestra un contador flotante en la esquina inferior
   derecha con los minutos que quedan. Al agotarse el tiempo o bloquearse la PC,
   el contador se oculta (lo cubre la pantalla de bloqueo).
