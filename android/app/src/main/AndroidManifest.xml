@@ -39,14 +39,16 @@
             android:name=".ui.BlockActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleInstance" />
+            android:launchMode="singleInstance"
+            android:resizeableActivity="false" />
 
         <activity
             android:name=".ui.TimeUpActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
-            android:noHistory="true" />
+            android:noHistory="true"
+            android:resizeableActivity="false" />
 
         <service
             android:name=".service.AppBlockAccessibilityService"

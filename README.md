@@ -347,6 +347,8 @@ el PC y en cualquier teléfono.
   En cuanto se agota el límite, la app se cierra y sale una pantalla que lo explica:
   *“Se acabó el tiempo de X”*. El teléfono comprueba cada 5 segundos mientras la app
   abierta tiene límite, así que no hace falta esperar a que se cierre.
+  Si la app estaba en una ventanita (PiP) o en pantalla dividida, también se cierra
+  la ventanita para que no quede flotando sobre el bloqueo.
   El tiempo lo cuenta la propia app, no las estadísticas de Android (que se actualizan
   con retraso y podían dejar el límite sin efecto).
 - **Horario de descanso**: por ejemplo 21:00–07:00 de lunes a viernes.
@@ -354,6 +356,9 @@ el PC y en cualquier teléfono.
   no deja abrir ninguna app. Solo quedan disponibles las llamadas, las emergencias,
   el reloj/alarma y la pantalla de inicio. Se desbloquea desde el mismo botón del
   panel; en el teléfono, el padre puede desbloquear **15 minutos** con su PIN.
+  La pantalla ocupa todo (sin barras), no se puede poner en pantalla dividida y
+  **cierra las ventanitas en miniatura (PiP)**, que antes quedaban flotando encima
+  del bloqueo.
 - **Pausar**: suspende todo el control temporalmente.
 - **Eliminar**: borra el teléfono y sus datos.
 

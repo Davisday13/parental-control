@@ -1,10 +1,13 @@
 package com.controlparental.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Path
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -35,6 +38,8 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var lastLockShownAt = 0L
     private var lastPhoneShownAt = 0L
     private var lastWindowsCheckAt = 0L
+    private var lastPipActionAt = 0L
+    private var pipStep = 0
 
     /**
      * Revisa aunque el nino no cambie de ventana. Cada 5 s si la app abierta
@@ -45,6 +50,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
             UsageClock.tick()
             AppRules.enforceMediaLimit(this@AppBlockAccessibilityService)
             evaluateVisibleWindows()
+            enforcePipBlocked()
             handler.postDelayed(this, tickDelay())
         }
     }
@@ -53,6 +59,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         val limited = AppRules.limitMinutes(foregroundPackage) > 0 ||
             Prefs.limits().isNotEmpty()
         val phoneLimit = Prefs.phoneLimitMinutes > 0
+        if (pipWindows().isNotEmpty()) return 1_000
         return if (limited || phoneLimit || Prefs.locked || AppRules.isBedtimeNow()) {
             5_000
         } else {
@@ -68,6 +75,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
             // abierta: revisar tambien PiP/pantalla dividida sin esperar.
             lastWindowsCheckAt = 0
             evaluateVisibleWindows()
+            enforcePipBlocked()
             AppRules.enforceMediaLimit(this@AppBlockAccessibilityService)
         }
     }
@@ -147,7 +155,123 @@ class AppBlockAccessibilityService : AccessibilityService() {
             if (!locked && !phoneLimited && !bedtime && !hasLimit) continue
             evaluate(pkg)
         }
+
+        enforcePipBlocked()
     }
+
+    /**
+     * Cierra la ventanita de imagen en imagen (PiP) cuando el telefono esta
+     * bloqueado o la app ya agoto su tiempo. El PiP flota SIEMPRE encima de
+     * cualquier pantalla, incluida la de bloqueo, asi que si no se cierra el
+     * nino puede seguir viendo y tocando la app en miniatura.
+     *
+     * No hay API publica para cerrar el PiP de otra app: se usan los mismos
+     * gestos que haria una persona (tocar para ver los controles, tocar la X
+     * de la esquina, o arrastrarla hacia abajo).
+     */
+    private fun enforcePipBlocked() {
+        val pips = pipWindows()
+        if (pips.isEmpty()) {
+            pipStep = 0
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        if (now - lastPipActionAt < 700) return
+
+        val globallyBlocked = globallyBlocked()
+        val target = pips.firstOrNull { pip ->
+            val pkg = packageOf(pip)
+            globallyBlocked || (pkg.isNotBlank() && shouldClosePip(pkg))
+        } ?: return
+
+        lastPipActionAt = now
+
+        val bounds = Rect()
+        try {
+            target.getBoundsInScreen(bounds)
+        } catch (_: Exception) {
+            return
+        }
+        if (bounds.width() <= 0 || bounds.height() <= 0) return
+
+        // 0: un toque en el centro muestra los controles.
+        // 1-2: tocar la X de la esquina superior derecha.
+        // 3: arrastrar la ventanita hacia el borde inferior.
+        when (pipStep % 4) {
+            0 -> tapAt(bounds.centerX(), bounds.centerY())
+            1, 2 -> tapAt(bounds.right - dp(22), bounds.top + dp(22))
+            else -> dragToBottom(bounds.centerX(), bounds.centerY())
+        }
+        pipStep++
+    }
+
+    private fun pipWindows(): List<AccessibilityWindowInfo> {
+        val wins = try {
+            windows
+        } catch (_: Exception) {
+            null
+        } ?: return emptyList()
+        return wins.filter {
+            try {
+                it.isInPictureInPictureMode
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    private fun packageOf(window: AccessibilityWindowInfo): String {
+        val root = try {
+            window.root
+        } catch (_: Exception) {
+            null
+        } ?: return ""
+        return try {
+            root.packageName?.toString().orEmpty()
+        } finally {
+            try {
+                root.recycle()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun globallyBlocked(): Boolean {
+        if (Prefs.paused) return false
+        if (Prefs.locked && !Prefs.inLockGrace) return true
+        if (AppRules.phoneLimitReached(this) && !Prefs.inPhoneGrace) return true
+        return AppRules.isBedtimeNow()
+    }
+
+    private fun shouldClosePip(pkg: String): Boolean {
+        if (Prefs.paused) return false
+        return AppRules.blockReason(this, pkg) != null
+    }
+
+    private fun tapAt(x: Int, y: Int) {
+        val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+        dispatch(path, 80)
+    }
+
+    private fun dragToBottom(x: Int, y: Int) {
+        val path = Path().apply {
+            moveTo(x.toFloat(), y.toFloat())
+            lineTo(x.toFloat(), resources.displayMetrics.heightPixels.toFloat())
+        }
+        dispatch(path, 450)
+    }
+
+    private fun dispatch(path: Path, duration: Long) {
+        try {
+            val stroke = GestureDescription.StrokeDescription(path, 0, duration)
+            dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     /** Paquetes de todas las ventanas visibles (incluye PiP y pantalla dividida). */
     private fun visiblePackages(): List<String> {

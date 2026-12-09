@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "1.6.2",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.2/controlparental-v1.6.2.apk",
-  "sha256": "133139d9aff07cc88cadbaf63c46adb23a2231d56aa8bb556cd1172818df7030",
-  "notes": "El telefono ahora tambien cuenta y corta el uso con la pantalla apagada: si el nino deja sonando YouTube, Spotify o TikTok en segundo plano, esos minutos gastan su tiempo y la reproduccion se pausa al agotarse. Ademas, el bloqueo vigila ventanas flotantes, pantalla dividida y el modo imagen en imagen (PiP), y la pantalla de 'Telefono bloqueado' ya no se quita pulsando Inicio."
+  "versionCode": 20,
+  "versionName": "1.6.3",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.3/controlparental-v1.6.3.apk",
+  "sha256": "b1077f214fda91da4a3193adbf51c9138bdf836c9c787347531dcfe2a29bb2b7",
+  "notes": "El bloqueo ahora ocupa toda la pantalla, no permite pantalla dividida y cierra las ventanitas en miniatura (PiP) que antes quedaban flotando encima del bloqueo. Tambien cierra el PiP cuando una app agota su propio limite. Despues de actualizar, vuelve a activar la accesibilidad si Android la apago."
 }

@@ -2,10 +2,12 @@ package com.controlparental.ui
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -13,6 +15,9 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.controlparental.R
 import com.controlparental.data.Prefs
 import com.controlparental.service.AppRules
@@ -72,6 +77,7 @@ class BlockActivity : AppCompatActivity() {
         }
 
         setContentView(R.layout.activity_block)
+        coverWholeScreen()
 
         val fromPanel = intent.getStringExtra(EXTRA_MESSAGE)?.takeIf { it.isNotBlank() }
         val message = fromPanel
@@ -99,7 +105,27 @@ class BlockActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         LockScreen.attach(this)
+        coverWholeScreen()
         if (!shouldStayBlocked()) finish()
+    }
+
+    /**
+     * Pantalla completa real: oculta la barra de estado y la de navegacion,
+     * mantiene la pantalla encendida y no deja que la activity se parta en
+     * dos con la pantalla dividida.
+     */
+    private fun coverWholeScreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
     }
 
     override fun onPause() {
