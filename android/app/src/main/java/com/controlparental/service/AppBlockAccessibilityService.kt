@@ -8,9 +8,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Path
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
@@ -42,6 +44,19 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var pipStep = 0
     private var lastFloatActionAt = 0L
     private var floatStep = 0
+    private var lastRecentsGuardAt = 0L
+    private var splitHomeAt = 0L
+    private var stubbornPkg = ""
+    private var stubbornSince = 0L
+
+    // Ultimo recurso cuando una ventanita se niega a cerrarse: se abre la
+    // pantalla de "Informacion de la app" y se pulsa "Forzar detencion".
+    // Requiere accesibilidad (ya la tenemos) y no necesita root.
+    private var forceStopPkg = ""
+    private var forceStopUntil = 0L
+    private var forceStopStepAt = 0L
+    private var forceStopClicks = 0
+    private val lastForceStopByPkg = HashMap<String, Long>()
 
     /**
      * Revisa aunque el nino no cambie de ventana. Cada 5 s si la app abierta
@@ -49,6 +64,11 @@ class AppBlockAccessibilityService : AccessibilityService() {
      */
     private val ticker = object : Runnable {
         override fun run() {
+            if (isForceStopping()) {
+                pollForceStop()
+                handler.postDelayed(this, 700)
+                return
+            }
             UsageClock.tick()
             AppRules.enforceMediaLimit(this@AppBlockAccessibilityService)
             evaluateVisibleWindows()
@@ -73,6 +93,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
     /** El panel cambio algo: aplicarlo ya, sin esperar a la proxima ventana. */
     private val configReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (isForceStopping()) return
             evaluate(foregroundPackage)
             // El panel pudo bloquear o cambiar un limite con una ventanita
             // abierta: revisar tambien PiP/pantalla dividida sin esperar.
@@ -105,6 +126,13 @@ class AppBlockAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
+        // Mientras se cierra por la fuerza una ventanita, no se muestra la
+        // pantalla de bloqueo encima de Ajustes: romperia la operacion.
+        if (isForceStopping()) {
+            pollForceStop()
+            return
+        }
+
         // Una ventana cambio de tamano, se abrio una ventanita flotante o
         // entro en modo imagen en imagen (PiP). Revisar todas las visibles.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
@@ -125,6 +153,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         guardSettings(pkg, cls, text)
 
         foregroundPackage = pkg
+        preventNewFloatingWindows(pkg, cls)
         evaluate(pkg)
     }
 
@@ -135,6 +164,8 @@ class AppBlockAccessibilityService : AccessibilityService() {
      * bloqueo porque solo se miraba el "cambio de ventana" principal.
      */
     private fun evaluateVisibleWindows() {
+        if (isForceStopping()) return
+
         // Las animaciones de PiP y de pantalla dividida generan muchos
         // eventos: no hace falta revisar mas de dos veces por segundo.
         val now = System.currentTimeMillis()
@@ -185,11 +216,14 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
         val globallyBlocked = globallyBlocked()
         val target = pips.firstOrNull { pip ->
-            val pkg = packageOf(pip)
+            val pkg = packageOf(pip).ifBlank { foregroundPackage }
+            if (pkg == packageName) return@firstOrNull false
+            if (pkg.isNotBlank() && LockScreen.isAllowedWhileLocked(pkg)) return@firstOrNull false
             globallyBlocked || (pkg.isNotBlank() && shouldClosePip(pkg))
         } ?: return
 
         lastPipActionAt = now
+        noteStubborn(packageOf(target).ifBlank { foregroundPackage })
 
         val bounds = Rect()
         try {
@@ -199,12 +233,14 @@ class AppBlockAccessibilityService : AccessibilityService() {
         }
         if (bounds.width() <= 0 || bounds.height() <= 0) return
 
-        // 0: un toque en el centro muestra los controles.
-        // 1-2: tocar la X de la esquina superior derecha.
-        // 3: arrastrar la ventanita hacia el borde inferior.
-        when (pipStep % 4) {
-            0 -> tapAt(bounds.centerX(), bounds.centerY())
-            1, 2 -> tapAt(bounds.right - dp(22), bounds.top + dp(22))
+        // 0: pedir a Android que cierre la ventana.
+        // 1: un toque en el centro muestra los controles.
+        // 2-3: tocar la X de la esquina superior derecha.
+        // 4: arrastrar la ventanita hacia el borde inferior.
+        when (pipStep % 5) {
+            0 -> dismissWindow(target)
+            1 -> tapAt(bounds.centerX(), bounds.centerY())
+            2, 3 -> tapAt(bounds.right - dp(22), bounds.top + dp(22))
             else -> dragToBottom(bounds.centerX(), bounds.centerY())
         }
         pipStep++
@@ -267,23 +303,41 @@ class AppBlockAccessibilityService : AccessibilityService() {
      * persona hasta que la ventana desaparece.
      */
     private fun enforceFloatingBlocked() {
+        // Pantalla dividida: no se puede "cerrar" como una ventanita, pero
+        // volver al inicio la deja en segundo plano y aparece el bloqueo.
+        if (globallyBlocked() && isSplitScreen()) {
+            val now = System.currentTimeMillis()
+            if (now - splitHomeAt > 2500) {
+                splitHomeAt = now
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                LockScreen.show(this, Prefs.lockMessage)
+            }
+            return
+        }
+
         val floats = floatingWindows()
         if (floats.isEmpty()) {
             floatStep = 0
+            stubbornPkg = ""
             return
         }
 
         val now = System.currentTimeMillis()
-        if (now - lastFloatActionAt < 900) return
+        if (now - lastFloatActionAt < 700) return
 
         val globally = globallyBlocked()
         val target = floats.firstOrNull { window ->
-            val pkg = packageOf(window)
+            val pkg = packageOf(window).ifBlank { foregroundPackage }
+            if (pkg == packageName) return@firstOrNull false
+            if (pkg == "com.android.systemui" || pkg == "android") return@firstOrNull false
+            if (pkg.isNotBlank() && LockScreen.isAllowedWhileLocked(pkg)) return@firstOrNull false
             globally || (pkg.isNotBlank() && shouldClosePip(pkg))
         } ?: return
 
+        val targetPkg = packageOf(target).ifBlank { foregroundPackage }
         lastFloatActionAt = now
         AppRules.stopMediaPlayback(this)
+        noteStubborn(targetPkg)
 
         val bounds = Rect()
         try {
@@ -293,24 +347,255 @@ class AppBlockAccessibilityService : AccessibilityService() {
         }
         if (bounds.width() <= 0 || bounds.height() <= 0) return
 
+        // Honor/Huawei: la ventanita se cierra deslizando hacia arriba desde
+        // la barrita de abajo, o pulsando X tras tocar la barra de arriba.
         // 0: tocar la barra superior para que salgan los controles.
         // 1-2: tocar la X (derecha o izquierda).
-        // 3: atras.
-        // 4: arrastrar la barra a la esquina superior izquierda (Honor).
-        when (floatStep % 5) {
+        // 3: deslizar hacia arriba desde la barra inferior (lo oficial).
+        // 4: arrastrar la ventana al borde superior.
+        // 5: atras.
+        when (floatStep % 6) {
             0 -> tapAt(bounds.centerX(), bounds.top + dp(14))
-            1 -> tapAt(bounds.right - dp(20), bounds.top + dp(14))
-            2 -> tapAt(bounds.left + dp(20), bounds.top + dp(14))
-            3 -> performGlobalAction(GLOBAL_ACTION_BACK)
-            else -> dragTo(
-                bounds.centerX(),
-                bounds.top + dp(14),
-                dp(6),
-                dp(6),
-                500
-            )
+            1 -> tapAt(bounds.right - dp(22), bounds.top + dp(14))
+            2 -> tapAt(bounds.left + dp(22), bounds.top + dp(14))
+            3 -> swipeUpFromBottomBar(bounds)
+            4 -> dragTo(bounds.centerX(), bounds.top + dp(14), bounds.centerX(), 1, 450)
+            else -> performGlobalAction(GLOBAL_ACTION_BACK)
         }
         floatStep++
+    }
+
+    /** Desliza hacia arriba desde la barra inferior de la ventanita. */
+    private fun swipeUpFromBottomBar(bounds: Rect) {
+        val x = bounds.centerX()
+        val startY = (bounds.bottom - dp(12)).coerceAtLeast(bounds.top + dp(30))
+        val endY = (bounds.top - dp(80)).coerceAtLeast(0)
+        dragTo(x, startY, x, endY, 320)
+    }
+
+    /** Dos apps ocupando media pantalla cada una = pantalla dividida. */
+    private fun isSplitScreen(): Boolean {
+        val wins = try {
+            windows
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        val metrics = resources.displayMetrics
+        var tall = 0
+        for (window in wins) {
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            if (window.isInPictureInPictureMode) continue
+            if (packageOf(window) == packageName) continue
+            val bounds = Rect()
+            try {
+                window.getBoundsInScreen(bounds)
+            } catch (_: Exception) {
+                continue
+            }
+            if (bounds.width() >= metrics.widthPixels * 45 / 100 &&
+                bounds.height() >= metrics.heightPixels * 40 / 100
+            ) {
+                tall++
+            }
+        }
+        return tall >= 2
+    }
+
+    /**
+     * Si la misma ventanita sigue ahi despues de varios intentos, se cierra
+     * la app entera (Forzar detencion). Es la unica forma fiable de quitar
+     * una ventana flotante que se dibuja por encima del bloqueo.
+     */
+    private fun noteStubborn(pkg: String) {
+        if (pkg.isBlank()) return
+        val now = System.currentTimeMillis()
+        if (pkg != stubbornPkg) {
+            stubbornPkg = pkg
+            stubbornSince = now
+            return
+        }
+        if (now - stubbornSince < 8_000) return
+        stubbornSince = now
+        requestForceStop(pkg)
+    }
+
+    private fun isForceStopping(): Boolean {
+        if (forceStopPkg.isBlank()) return false
+        if (System.currentTimeMillis() < forceStopUntil) return true
+        endForceStop()
+        return false
+    }
+
+    private fun requestForceStop(pkg: String) {
+        if (pkg.isBlank() || pkg == packageName) return
+        if (pkg == "android" || pkg == "com.android.systemui") return
+        if (isSettings(pkg.lowercase(Locale.ROOT))) return
+        if (LockScreen.isAllowedWhileLocked(pkg)) return
+
+        val launch = try {
+            packageManager.getLaunchIntentForPackage(pkg)
+        } catch (_: Exception) {
+            null
+        } ?: return
+
+        val now = System.currentTimeMillis()
+        if (now - (lastForceStopByPkg[pkg] ?: 0L) < 120_000) return
+        lastForceStopByPkg[pkg] = now
+
+        forceStopPkg = pkg
+        forceStopUntil = now + 12_000
+        forceStopStepAt = 0
+        forceStopClicks = 0
+
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$pkg")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            endForceStop()
+        }
+    }
+
+    /** Pulsa "Forzar detencion" y luego "Aceptar" en la pantalla de Ajustes. */
+    private fun pollForceStop() {
+        if (forceStopPkg.isBlank()) return
+        val now = System.currentTimeMillis()
+        if (now >= forceStopUntil) {
+            endForceStop()
+            return
+        }
+        if (now - forceStopStepAt < 800) return
+        forceStopStepAt = now
+
+        val root = try {
+            rootInActiveWindow
+        } catch (_: Exception) {
+            null
+        } ?: return
+
+        try {
+            if (forceStopClicks > 0 &&
+                clickExact(root, listOf("aceptar", "ok"))
+            ) {
+                forceStopClicks = 0
+                handler.postDelayed({ endForceStop() }, 900)
+                return
+            }
+
+            val clicked = clickExact(
+                root,
+                listOf(
+                    "forzar detención",
+                    "forzar detencion",
+                    "force stop",
+                    "finalizar",
+                    "detener",
+                    "cerrar aplicación",
+                    "cerrar aplicacion"
+                )
+            )
+            if (clicked) {
+                forceStopClicks++
+                if (forceStopClicks >= 2) endForceStop()
+            }
+        } finally {
+            try {
+                root.recycle()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun endForceStop() {
+        val pkg = forceStopPkg
+        forceStopPkg = ""
+        forceStopClicks = 0
+        forceStopUntil = 0L
+        stubbornPkg = ""
+        if (pkg.isBlank()) return
+        handler.postDelayed({
+            if (globallyBlocked()) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                LockScreen.show(this, Prefs.lockMessage)
+            }
+        }, 500)
+    }
+
+    /** Pulsa el primer nodo con ese texto o descripcion exacta. */
+    private fun clickExact(root: android.view.accessibility.AccessibilityNodeInfo, texts: List<String>): Boolean {
+        var found: android.view.accessibility.AccessibilityNodeInfo? = null
+
+        fun visit(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 30 || found != null) return
+            val t = node.text?.toString()?.lowercase(Locale.ROOT)?.trim().orEmpty()
+            val d = node.contentDescription?.toString()?.lowercase(Locale.ROOT)?.trim().orEmpty()
+            if (texts.any { t == it || d == it }) {
+                var clickable: android.view.accessibility.AccessibilityNodeInfo? = node
+                var hops = 0
+                while (clickable != null && hops < 4 && !clickable.isClickable) {
+                    clickable = clickable.parent
+                    hops++
+                }
+                if (clickable != null && clickable.isClickable) {
+                    found = clickable
+                    return
+                }
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+
+        visit(root, 0)
+        val node = found ?: return false
+        return try {
+            node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (_: Exception) {
+            false
+        } finally {
+            try {
+                node.recycle()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun dismissWindow(window: AccessibilityWindowInfo): Boolean {
+        val root = try {
+            window.root
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        return try {
+            root.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_DISMISS)
+        } catch (_: Exception) {
+            false
+        } finally {
+            try {
+                root.recycle()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * Mientras el telefono este bloqueado, si el nino abre "Recientes" para
+     * sacar una app en ventanita, se vuelve al inicio y se cierra ese menu.
+     */
+    private fun preventNewFloatingWindows(pkg: String, cls: String) {
+        if (!globallyBlocked()) return
+        val name = cls.lowercase(Locale.ROOT)
+        val pkgLower = pkg.lowercase(Locale.ROOT)
+        val recents = name.contains("recent") ||
+            name.contains("overview") ||
+            pkgLower.contains("recents")
+        if (!recents) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastRecentsGuardAt < 2000) return
+        lastRecentsGuardAt = now
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        LockScreen.show(this, Prefs.lockMessage)
     }
 
     private fun packageOf(window: AccessibilityWindowInfo): String {
@@ -411,6 +696,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
      */
     private fun guardSettings(pkg: String, className: String, windowText: String) {
         if (!Prefs.isPaired) return
+        if (isForceStopping()) return
 
         val name = className.lowercase(Locale.ROOT)
         val pkgLower = pkg.lowercase(Locale.ROOT)
@@ -590,6 +876,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
     private fun evaluate(pkg: String) {
         if (pkg.isBlank()) return
+        if (isForceStopping()) return
 
         // Si el panel ya desbloqueo (o se acabo el tiempo total), cerramos la
         // pantalla de bloqueo aunque el evento venga de nuestra propia app.

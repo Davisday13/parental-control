@@ -403,11 +403,11 @@ veces apagan la accesibilidad por su cuenta. Para que el control no se detenga:
 2. **Batería sin restricciones**: Ajustes → Aplicaciones → Control Parental →
    Batería → **Sin restricciones**.
 3. **Multiventana**: Ajustes → Funciones de accesibilidad → **Multiventana** →
-   desactívalo. Eso quita la pantalla dividida y las ventanas flotantes, que
-   quedaban por encima del bloqueo. Aunque el niño vuelva a activarlo, la app
-   **protege esas pantallas de Ajustes** (las cierra y vuelve al inicio) y,
-   desde la **v1.6.4**, también cierra sola el **PiP** y las **ventanas
-   flotantes** de Honor.
+   desactívalo. Eso quita la pantalla dividida y las ventanas flotantes. Aunque
+   el niño vuelva a activarlo, la app **protege esas pantallas de Ajustes** (las
+   cierra y vuelve al inicio), cierra sola el **PiP**, las **ventanas flotantes**
+   y la **pantalla dividida** y, si alguna se niega a cerrarse, **cierra la app
+   entera** (Forzar detención) para que no quede nada por encima del bloqueo.
 4. **Accesibilidad**: Ajustes → Accesibilidad → Control Parental → activado.
    Después de cada actualización, desactívalo y actívalo otra vez.
 5. **Recientes**: abre Recientes, desliza la tarjeta de Control Parental hacia
