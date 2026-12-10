@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "1.6.6",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.6/controlparental-v1.6.6.apk",
-  "sha256": "4d22537333a623d7e4b5984b115e3c9d27842280a506cce0c01eee3a64f6ab35",
-  "notes": "Cierra de verdad las ventanitas flotantes de Honor: ahora usa el gesto oficial (deslizar hacia arriba desde la barra inferior), sale de la pantalla dividida y, si una ventanita se niega a cerrarse, cierra la app entera (Forzar detencion) para que no quede nada encima del bloqueo. Tambien impide abrir apps en miniatura desde Recientes mientras el telefono esta bloqueado. Despues de actualizar, desactiva y vuelve a activar la accesibilidad."
+  "versionCode": 24,
+  "versionName": "1.6.7",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.7/controlparental-v1.6.7.apk",
+  "sha256": "8eabc5180fdcb3e1268132bf8f2037247970fc211b2b466341f43f9ea8336c68",
+  "notes": "Mas precision en Honor (WDY-LX3, MagicOS 8): mide la pantalla completa real (1612x720) para reconocer mejor las ventanas en miniatura y toca los botones sin salirse de la ventanita. Nunca cierra el inicio, el instalador de permisos ni Ajustes del sistema. Incluye todo lo de la 1.6.6 (cierre de ventanitas flotantes y pantalla dividida). Despues de actualizar, desactiva y vuelve a activar la accesibilidad."
 }

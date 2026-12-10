@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.graphics.Path
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -237,10 +238,12 @@ class AppBlockAccessibilityService : AccessibilityService() {
         // 1: un toque en el centro muestra los controles.
         // 2-3: tocar la X de la esquina superior derecha.
         // 4: arrastrar la ventanita hacia el borde inferior.
+        val closeX = (bounds.right - dp(22)).coerceIn(bounds.left + dp(8), bounds.right - dp(4))
+        val closeY = (bounds.top + dp(22)).coerceIn(bounds.top + dp(4), bounds.bottom - dp(4))
         when (pipStep % 5) {
             0 -> dismissWindow(target)
             1 -> tapAt(bounds.centerX(), bounds.centerY())
-            2, 3 -> tapAt(bounds.right - dp(22), bounds.top + dp(22))
+            2, 3 -> tapAt(closeX, closeY)
             else -> dragToBottom(bounds.centerX(), bounds.centerY())
         }
         pipStep++
@@ -262,10 +265,52 @@ class AppBlockAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Tamano real de la pantalla. displayMetrics puede venir recortado por la
+     * barra de navegacion; con esto una ventanita se mide contra la pantalla
+     * completa (Honor WDY-LX3: 1612 x 720).
+     */
+    private fun realScreen(): Rect {
+        val metrics = resources.displayMetrics
+        var width = metrics.widthPixels
+        var height = metrics.heightPixels
+
+        val wm = try {
+            getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+        } catch (_: Exception) {
+            null
+        }
+
+        // El mayor de los dos: currentWindowMetrics suele dar la pantalla
+        // completa, getRealSize tambien incluye las barras del sistema.
+        try {
+            if (wm != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val b = wm.currentWindowMetrics.bounds
+                    if (b.width() > 0 && b.height() > 0) {
+                        width = maxOf(width, b.width())
+                        height = maxOf(height, b.height())
+                    }
+                }
+                @Suppress("DEPRECATION")
+                val point = android.graphics.Point()
+                @Suppress("DEPRECATION")
+                wm.defaultDisplay.getRealSize(point)
+                if (point.x > 0 && point.y > 0) {
+                    width = maxOf(width, point.x)
+                    height = maxOf(height, point.y)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        return Rect(0, 0, width, height)
+    }
+
+    /**
      * Ventanas flotantes de Honor/Huawei/Samsung: la app reducida a una
      * ventanita con barra arriba (Multiventana). No son PiP y tambien flotan
-     * por encima del bloqueo. Solo se devuelven apps reducidas de verdad
-     * (menos del 85% de la pantalla), no la app a pantalla completa.
+     * por encima del bloqueo. Solo se devuelven apps reducidas de verdad,
+     * no la app a pantalla completa.
      */
     private fun floatingWindows(): List<AccessibilityWindowInfo> {
         val wins = try {
@@ -273,7 +318,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
             null
         } ?: return emptyList()
-        val metrics = resources.displayMetrics
+        val screen = realScreen()
         return wins.filter { window ->
             try {
                 if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) {
@@ -285,10 +330,11 @@ class AppBlockAccessibilityService : AccessibilityService() {
                 window.getBoundsInScreen(bounds)
                 if (bounds.width() <= 0 || bounds.height() <= 0) return@filter false
 
-                // Sin isFloating() publico: una app reducida ocupa menos ancho
-                // o menos alto que la pantalla (ventana flotante o dividida).
-                val reduced = bounds.width() < metrics.widthPixels * 90 / 100 ||
-                    bounds.height() < metrics.heightPixels * 85 / 100
+                // Una ventanita ocupa menos ancho o menos alto que la pantalla
+                // (ventana flotante o pantalla dividida). El 92/88 deja margen
+                // para los bordes curvos y las barras del sistema.
+                val reduced = bounds.width() < screen.width() * 92 / 100 ||
+                    bounds.height() < screen.height() * 88 / 100
                 reduced
             } catch (_: Exception) {
                 false
@@ -354,12 +400,15 @@ class AppBlockAccessibilityService : AccessibilityService() {
         // 3: deslizar hacia arriba desde la barra inferior (lo oficial).
         // 4: arrastrar la ventana al borde superior.
         // 5: atras.
+        val barY = (bounds.top + dp(14)).coerceIn(bounds.top + dp(4), bounds.bottom - dp(4))
+        val rightX = (bounds.right - dp(22)).coerceIn(bounds.left + dp(8), bounds.right - dp(4))
+        val leftX = (bounds.left + dp(22)).coerceIn(bounds.left + dp(4), bounds.right - dp(8))
         when (floatStep % 6) {
-            0 -> tapAt(bounds.centerX(), bounds.top + dp(14))
-            1 -> tapAt(bounds.right - dp(22), bounds.top + dp(14))
-            2 -> tapAt(bounds.left + dp(22), bounds.top + dp(14))
+            0 -> tapAt(bounds.centerX(), barY)
+            1 -> tapAt(rightX, barY)
+            2 -> tapAt(leftX, barY)
             3 -> swipeUpFromBottomBar(bounds)
-            4 -> dragTo(bounds.centerX(), bounds.top + dp(14), bounds.centerX(), 1, 450)
+            4 -> dragTo(bounds.centerX(), barY, bounds.centerX(), 1, 450)
             else -> performGlobalAction(GLOBAL_ACTION_BACK)
         }
         floatStep++
@@ -380,7 +429,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
             null
         } ?: return false
-        val metrics = resources.displayMetrics
+        val screen = realScreen()
         var tall = 0
         for (window in wins) {
             if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
@@ -392,8 +441,8 @@ class AppBlockAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {
                 continue
             }
-            if (bounds.width() >= metrics.widthPixels * 45 / 100 &&
-                bounds.height() >= metrics.heightPixels * 40 / 100
+            if (bounds.width() >= screen.width() * 45 / 100 &&
+                bounds.height() >= screen.height() * 40 / 100
             ) {
                 tall++
             }
@@ -428,9 +477,20 @@ class AppBlockAccessibilityService : AccessibilityService() {
 
     private fun requestForceStop(pkg: String) {
         if (pkg.isBlank() || pkg == packageName) return
+        val lower = pkg.lowercase(Locale.ROOT)
         if (pkg == "android" || pkg == "com.android.systemui") return
-        if (isSettings(pkg.lowercase(Locale.ROOT))) return
+        if (isSettings(lower)) return
         if (LockScreen.isAllowedWhileLocked(pkg)) return
+        // Nunca cerrar el inicio, el instalador de permisos ni la tienda del
+        // sistema: son piezas de Android y dejarian el telefono raro.
+        if (lower.contains("launcher") ||
+            lower.contains("permissioncontroller") ||
+            lower.contains("packageinstaller") ||
+            lower.contains("package.installer") ||
+            lower.contains("systemmanager")
+        ) {
+            return
+        }
 
         val launch = try {
             packageManager.getLaunchIntentForPackage(pkg)
