@@ -110,6 +110,7 @@
     $("refreshBtn").addEventListener("click", () => {
       if (current) loadDeviceData(current.id);
     });
+    $("renameDeviceBtn").addEventListener("click", renameDevice);
     $("pauseBtn").addEventListener("click", togglePause);
     $("lockDeviceBtn").addEventListener("click", toggleLock);
     $("forceLockBtn").addEventListener("click", forceLock);
@@ -689,6 +690,26 @@
     toast("Código generado");
     // Mostrar el dispositivo recién creado, no el que estaba seleccionado.
     await loadDevices(row.device_id);
+  }
+
+  async function renameDevice() {
+    if (!current) return;
+    const entered = prompt("Nuevo nombre para este dispositivo:", current.name);
+    if (entered === null) return;
+    const clean = entered.trim();
+    if (!clean) return toast("Escribe un nombre");
+    if (clean === current.name) return;
+
+    const { error } = await db
+      .from("devices")
+      .update({ name: clean })
+      .eq("id", current.id);
+    if (error) return toast(error.message);
+
+    current.name = clean;
+    $("deviceTitle").textContent = clean;
+    await loadDevices(current.id);
+    toast("Nombre actualizado");
   }
 
   async function togglePause() {
