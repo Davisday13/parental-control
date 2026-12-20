@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
 import android.view.View
@@ -28,6 +29,7 @@ import com.controlparental.data.UpdateChecker
 import com.controlparental.receiver.ParentalDeviceAdminReceiver
 import com.controlparental.service.AppRules
 import com.controlparental.service.ForegroundService
+import com.controlparental.service.KeepAlive
 import com.controlparental.service.SyncWorker
 import com.controlparental.service.UsageClock
 import com.controlparental.service.UsageTracker
@@ -68,6 +70,17 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         setContentView(R.layout.activity_main)
+
+        // Si el telefono ya estaba vinculado y Honor cerro la app/servicio,
+        // al abrirla se reactiva todo y se vuelve a programar el despertador.
+        if (Prefs.isPaired) {
+            KeepAlive.schedule(this)
+            try {
+                ForegroundService.start(this)
+            } catch (_: Exception) {
+            }
+            SyncWorker.enqueueNow(this)
+        }
 
         bindViews()
         ensureDeviceUid()
@@ -284,8 +297,15 @@ class MainActivity : AppCompatActivity() {
             if (Prefs.lastSync > 0) {
                 val fmt = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
                 parts.add("Última sincronización: ${fmt.format(Date(Prefs.lastSync))}")
+                if (System.currentTimeMillis() - Prefs.lastSync > 20 * 60_000L) {
+                    parts.add("⚠ Sin conexión con el panel desde hace más de 20 min. Abre la app o revisa Inicio de apps / batería.")
+                }
             } else {
                 parts.add("Aún sin sincronizar")
+            }
+            val power = getSystemService(PowerManager::class.java)
+            if (power != null && !power.isIgnoringBatteryOptimizations(packageName)) {
+                parts.add("⚠ Batería: pulsa 'Batería sin restricciones' y elige Sin restricciones")
             }
             if (!UsageTracker.hasUsageAccess(this)) {
                 parts.add("⚠ Falta permiso de uso de apps (opcional: mejora las estadísticas)")

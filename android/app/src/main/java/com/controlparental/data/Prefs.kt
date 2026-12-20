@@ -56,6 +56,11 @@ object Prefs {
         get() = sp.getLong("last_sync", 0L)
         set(value) = sp.edit().putLong("last_sync", value).apply()
 
+    /** Ultima vez que el servicio en primer plano dio senal de vida. */
+    var serviceAliveAt: Long
+        get() = sp.getLong("service_alive_at", 0L)
+        set(value) = sp.edit().putLong("service_alive_at", value).apply()
+
     /** Paquetes cuyo icono ya se envio al panel (para no reenviarlos cada sync). */
     var iconSent: Set<String>
         get() = sp.getStringSet("icon_sent", emptySet())?.toSet() ?: emptySet()

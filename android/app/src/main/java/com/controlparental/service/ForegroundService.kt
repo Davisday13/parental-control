@@ -70,6 +70,7 @@ class ForegroundService : Service() {
 
     private val watchdog = object : Runnable {
         override fun run() {
+            Prefs.serviceAliveAt = System.currentTimeMillis()
             if (Prefs.isPaired) {
                 val interactive =
                     (getSystemService(PowerManager::class.java))?.isInteractive ?: true
@@ -105,6 +106,7 @@ class ForegroundService : Service() {
         super.onCreate()
         Prefs.init(this)
         UsageClock.init(this)
+        KeepAlive.schedule(this)
         createChannel()
 
         val openApp = PendingIntent.getActivity(
@@ -132,9 +134,17 @@ class ForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Prefs.serviceAliveAt = System.currentTimeMillis()
+        KeepAlive.schedule(this)
         SyncWorker.enqueuePeriodic(this)
         SyncWorker.enqueueNow(this)
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // El nino (o Honor) cerro la app desde Recientes: reprogramar.
+        KeepAlive.schedule(this)
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -142,6 +152,10 @@ class ForegroundService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(watchdog)
         poller.shutdownNow()
+        // Si el sistema cierra el servicio (bateria, memoria, Honor), que
+        // vuelva solo. Si el padre desvinculo, isPaired ya es false y el
+        // receptor no arranca nada.
+        if (Prefs.isPaired) KeepAlive.schedule(this)
         super.onDestroy()
     }
 
@@ -242,6 +256,7 @@ class ForegroundService : Service() {
         }
 
         fun stop(context: Context) {
+            KeepAlive.cancel(context)
             context.stopService(Intent(context, ForegroundService::class.java))
         }
     }

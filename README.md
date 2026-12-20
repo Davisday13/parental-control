@@ -413,6 +413,12 @@ veces apagan la accesibilidad por su cuenta. Para que el control no se detenga:
 5. **Recientes**: abre Recientes, desliza la tarjeta de Control Parental hacia
    abajo y pulsa el **candado** para que la limpieza de memoria no la cierre.
 
+Desde la **v1.6.8** la app se recupera sola si Honor la cierra: un despertador
+interno la reactiva cada ~5 minutos, el servicio de accesibilidad mantiene el
+latido con el panel aunque muera el servicio en primer plano y, al abrir la
+app, vuelve a arrancar todo. Si el panel muestra **Desconectado**, los cambios
+(como Bloquear) no llegarán hasta que el teléfono se reconecte.
+
 ---
 
 ## Notas de seguridad y convivencia

@@ -85,7 +85,10 @@
     });
 
     setInterval(() => {
-      if (session && current) loadDeviceData(current.id);
+      if (session && current) {
+        loadDeviceData(current.id);
+        refreshPresence();
+      }
     }, 60000);
   }
 
@@ -212,6 +215,56 @@
 
   /* ---------- dispositivos ---------- */
 
+  /** Actualiza solo "En línea / Desconectado" sin recargar el formulario. */
+  async function refreshPresence() {
+    if (!session || devices.length === 0) return;
+    const ids = devices.map((d) => d.id);
+    const { data, error } = await db
+      .from("devices")
+      .select("id,last_seen,locked")
+      .in("id", ids);
+    if (error || !data) return;
+
+    let changed = false;
+    for (const row of data) {
+      const device = devices.find((d) => d.id === row.id);
+      if (!device) continue;
+      if (device.last_seen !== row.last_seen || device.locked !== row.locked) {
+        device.last_seen = row.last_seen;
+        device.locked = row.locked;
+        changed = true;
+      }
+    }
+    if (changed) {
+      renderDevices();
+      updateDeviceMeta();
+    }
+  }
+
+  function updateDeviceMeta() {
+    if (!current) return;
+    const device = current;
+    const isPc = device.platform === "windows";
+    let text = device.last_seen
+      ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
+      : isPc
+        ? "Sin vincular: abre ControlParentalPC.exe en la PC y escribe el código del panel."
+        : "Todavía no se ha conectado";
+
+    if (device.locked) {
+      text += isPc ? " · 🔒 Equipo bloqueado" : " · 🔒 Teléfono bloqueado";
+    }
+    if (device.last_seen && !isOnline(device)) {
+      const minutes = Math.max(
+        1,
+        Math.round((Date.now() - new Date(device.last_seen).getTime()) / 60000)
+      );
+      const ago = minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+      text += ` · ⚠ Desconectado hace ${ago}: los cambios no llegarán hasta que se reconecte`;
+    }
+    $("deviceMeta").textContent = text;
+  }
+
   async function loadDevices(preferredId) {
     const { data: rows, error } = await db
       .from("devices")
@@ -277,11 +330,7 @@
     $("deviceTitle").textContent = device.name;
 
     const isPc = device.platform === "windows";
-    $("deviceMeta").textContent = device.last_seen
-      ? `Última conexión: ${new Date(device.last_seen).toLocaleString()}`
-      : isPc
-        ? "Sin vincular: abre ControlParentalPC.exe en la PC y escribe el código del panel."
-        : "Todavía no se ha conectado";
+    updateDeviceMeta();
     $("pauseBtn").textContent = device.paused ? "Reanudar control" : "Pausar control";
 
     $("lockDeviceBtn").textContent = isPc
@@ -295,10 +344,6 @@
     $("phoneCardTitle").textContent = isPc
       ? "Tiempo total de la PC"
       : "Tiempo total del teléfono";
-
-    if (device.locked) {
-      $("deviceMeta").textContent += isPc ? " · 🔒 Equipo bloqueado" : " · 🔒 Teléfono bloqueado";
-    }
 
     renderDevices();
     loadDeviceData(id);

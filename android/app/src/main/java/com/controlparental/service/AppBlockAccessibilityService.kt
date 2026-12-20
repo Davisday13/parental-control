@@ -19,9 +19,14 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.controlparental.data.Prefs
+import com.controlparental.data.SupabaseClient
 import com.controlparental.ui.LockScreen
 import com.controlparental.ui.TimeUpActivity
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Servicio de accesibilidad que mira el paquete de las ventanas visibles para
@@ -50,6 +55,13 @@ class AppBlockAccessibilityService : AccessibilityService() {
     private var stubbornPkg = ""
     private var stubbornSince = 0L
 
+    // Latido de conexion: si el servicio en primer plano muere (Honor lo
+    // cierra al optimizar), el servicio de accesibilidad sigue vivo y maniene
+    // el telefono "En linea" y recibiendo el bloqueo.
+    private val syncPoller = Executors.newSingleThreadExecutor()
+    private val syncBusy = AtomicBoolean(false)
+    private var lastHeartbeatAt = 0L
+
     // Ultimo recurso cuando una ventanita se niega a cerrarse: se abre la
     // pantalla de "Informacion de la app" y se pulsa "Forzar detencion".
     // Requiere accesibilidad (ya la tenemos) y no necesita root.
@@ -71,6 +83,7 @@ class AppBlockAccessibilityService : AccessibilityService() {
                 return
             }
             UsageClock.tick()
+            heartbeat()
             AppRules.enforceMediaLimit(this@AppBlockAccessibilityService)
             evaluateVisibleWindows()
             enforcePipBlocked()
@@ -88,6 +101,46 @@ class AppBlockAccessibilityService : AccessibilityService() {
             5_000
         } else {
             20_000
+        }
+    }
+
+    /**
+     * Mantiene el telefono conectado aunque Honor haya cerrado el servicio en
+     * primer plano. Se ejecuta desde el servicio de accesibilidad, que es el
+     * que el sistema mantiene vivo para poder bloquear.
+     */
+    private fun heartbeat() {
+        if (!Prefs.isConfigured || !Prefs.isPaired) return
+
+        val now = System.currentTimeMillis()
+        if (now - lastHeartbeatAt < 60_000) return
+        lastHeartbeatAt = now
+
+        // El servicio en primer plano no da senal desde hace 2 minutos:
+        // probablemente Honor lo cerro. Volver a arrancarlo.
+        if (now - Prefs.serviceAliveAt > 2 * 60_000) {
+            try {
+                ForegroundService.start(this)
+            } catch (_: Exception) {
+            }
+        }
+
+        // Si la ultima sincronizacion es vieja, consultar el panel ya.
+        if (now - Prefs.lastSync < 90_000) return
+        if (!syncBusy.compareAndSet(false, true)) return
+
+        syncPoller.execute {
+            try {
+                val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                when (val result = SupabaseClient.sync(Prefs.deviceToken, day, emptyList())) {
+                    is SupabaseClient.Result.Ok ->
+                        SyncWorker.applyConfig(this, result.value)
+                    is SupabaseClient.Result.Err -> Unit
+                }
+            } catch (_: Exception) {
+            } finally {
+                syncBusy.set(false)
+            }
         }
     }
 
@@ -1025,6 +1078,10 @@ class AppBlockAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
         }
         handler.removeCallbacks(ticker)
+        try {
+            syncPoller.shutdownNow()
+        } catch (_: Exception) {
+        }
         super.onDestroy()
     }
 }
