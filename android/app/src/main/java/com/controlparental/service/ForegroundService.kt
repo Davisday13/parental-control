@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import com.controlparental.R
 import com.controlparental.data.Prefs
 import com.controlparental.data.SupabaseClient
+import com.controlparental.ui.LockScreen
 import com.controlparental.ui.MainActivity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -80,6 +81,11 @@ class ForegroundService : Service() {
                 // el tiempo, aunque el telefono este en reposo.
                 UsageClock.tick()
                 AppRules.enforceMediaLimit(this@ForegroundService)
+
+                // Y si el bloqueo por accesibilidad esta apagado (por ejemplo
+                // Honor lo desactivo al actualizar), este servicio sigue
+                // mostrando la pantalla de bloqueo por su cuenta.
+                enforceBlockScreen()
 
                 if (interactive) {
                     pollConfig()
@@ -157,6 +163,30 @@ class ForegroundService : Service() {
         // receptor no arranca nada.
         if (Prefs.isPaired) KeepAlive.schedule(this)
         super.onDestroy()
+    }
+
+    /**
+     * Aplica el bloqueo tambien desde el servicio en primer plano, sin
+     * depender de la accesibilidad. Si Honor la desactivo (por ejemplo tras
+     * una actualizacion), la pantalla de bloqueo sigue apareciendo cada 15 s.
+     */
+    private fun enforceBlockScreen() {
+        val locked = Prefs.locked && !Prefs.inLockGrace
+        val phoneLimited = AppRules.phoneLimitReached(this) && !Prefs.inPhoneGrace
+        if (!locked && !phoneLimited) {
+            if (!Prefs.locked && !AppRules.phoneLimitReached(this)) LockScreen.hide()
+            return
+        }
+        AppRules.stopMediaPlayback(this)
+        if (!LockScreen.isVisible()) {
+            val message = if (locked) {
+                Prefs.lockMessage.takeIf { it.isNotBlank() }
+                    ?: "Tu padre o madre bloqueó este teléfono. Pídele que lo desbloquee."
+            } else {
+                AppRules.phoneLimitMessage()
+            }
+            LockScreen.show(this, message)
+        }
     }
 
     private fun isAccessibilityEnabled(): Boolean {

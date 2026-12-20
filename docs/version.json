@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
-  "versionName": "1.6.8",
-  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.8/controlparental-v1.6.8.apk",
-  "sha256": "f7278a5e8323c695b8d2ee4ed5efccd88884e2f76b0feee2507af925633f9688",
-  "notes": "El telefono ya no se queda Desconectado: un despertador interno lo reconecta cada ~5 minutos aunque Honor cierre la app, el servicio de accesibilidad mantiene la conexion viva y al abrir la app se reactiva todo solo. La app muestra aviso si lleva mas de 20 min sin sincronizar o si falta poner la bateria Sin restricciones. El panel ahora actualiza En linea/Desconectado cada minuto y avisa cuanto lleva desconectado. Despues de actualizar, desactiva y vuelve a activar la accesibilidad."
+  "versionCode": 26,
+  "versionName": "1.6.9",
+  "apkUrl": "https://github.com/Davisday13/parental-control/releases/download/v1.6.9/controlparental-v1.6.9.apk",
+  "sha256": "394eb3d1e4eb13c71c8f2372a3bbd65cbca685d891bfd6cc7324c6f9d97cb445",
+  "notes": "El servicio en segundo plano ahora aplica la pantalla de bloqueo por su cuenta cada 15 segundos, aunque la accesibilidad este apagada (por ejemplo si Honor la desactivo al actualizar). Sigue siendo obligatorio activar Accesibilidad despues de actualizar para que el bloqueo sea inmediato. Incluye la reconexion automatica de la 1.6.8."
 }
